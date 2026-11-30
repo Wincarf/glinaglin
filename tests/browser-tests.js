@@ -370,6 +370,36 @@ test('reduced-motion styles cover floating feedback animation', async () => {
   assert(css.includes('.point-float'), 'missing floating point animation styles');
 });
 
+test('Lina celebrates correct mission feedback and warns on errors', async () => {
+  const correctHarness = await createMissionHarness('mission-cota');
+  correctHarness.fixture.querySelector('[data-choice-id="1000"]')?.click();
+  assert(correctHarness.fixture.querySelector('img.lina')?.src.includes('lina-comemorando.png'), 'Lina did not celebrate correct answer');
+  correctHarness.cleanup();
+
+  const errorHarness = await createMissionHarness('mission-cota');
+  errorHarness.fixture.querySelector('[data-choice-id="100"]')?.click();
+  assert(errorHarness.fixture.querySelector('img.lina')?.src.includes('lina-alerta.png'), 'Lina did not warn on incorrect answer');
+  errorHarness.cleanup();
+});
+
+test('mission screens show operation progress with active completed stages', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  assert(fixture.querySelector('.operation-strip'), 'missing operation strip');
+
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+
+  const active = fixture.querySelector('.operation-step.active');
+  assert(active, 'missing active operation step');
+  assert(active.textContent.includes('Cotas'), 'quota operation step did not activate');
+  harness.cleanup();
+});
+
 test('tokenizacao mission awards completion and validates token purpose', async () => {
   const harness = await createMissionHarness('mission-tokenizacao');
   const { fixture } = harness;

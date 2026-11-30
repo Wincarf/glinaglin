@@ -355,6 +355,36 @@ blockquote {
   letter-spacing: 0.04em;
 }
 
+.operation-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0 0 1rem;
+}
+
+.operation-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  background: #f7fafc;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.operation-step.active {
+  border-color: rgba(32, 122, 77, 0.5);
+  color: var(--green);
+  background: #effaf3;
+}
+
+.operation-step-icon {
+  font-weight: 900;
+}
+
 .task-card {
   margin: 1rem 0;
   padding: 1rem;

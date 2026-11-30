@@ -39,17 +39,40 @@ function linaImage(pose, alt) {
   return `<img class="lina" src="/assets/lina/${pose}" alt="${escapeHtml(alt)}">`;
 }
 
+function resolveLinaPose(mission, state) {
+  const feedback = state.ui?.feedback?.missionId === mission.id ? state.ui.feedback : null;
+  if (feedback?.type === 'success' || state.missionProgress.completedMissions.includes(mission.id)) {
+    return { pose: 'lina-comemorando.png', alt: `Lina comemorando a missão ${mission.title}` };
+  }
+  if (feedback?.type === 'error') {
+    return { pose: 'lina-alerta.png', alt: `Lina alertando sobre a missão ${mission.title}` };
+  }
+  return { pose: mission.linaPose, alt: `Lina orientando a missão ${mission.title}` };
+}
+
+function operationStrip(state) {
+  const steps = [
+    { label: 'Cotas criadas', active: isComplete(state, 'cota', 'quota-allocation') },
+    { label: 'Tokens emitidos', active: isComplete(state, 'tokenizacao', 'start-tokenization') },
+    { label: 'Carteiras distribuídas', active: isComplete(state, 'carteira', 'wallet-total') },
+    { label: 'Operação monitorada', active: isComplete(state, 'registro', 'ledger-transfer') || isComplete(state, 'risco', 'risk-security') }
+  ];
+  return `<div class="operation-strip" aria-label="Progresso visual da operação">${steps.map(step => `<span class="operation-step ${step.active ? 'active' : ''}"><span class="operation-step-icon" aria-hidden="true">${step.active ? '✓' : '○'}</span>${escapeHtml(step.label)}</span>`).join('')}</div>`;
+}
+
 function missionShell(mission, state, body) {
+  const lina = resolveLinaPose(mission, state);
   return `
     <section class="game-shell mission-shell">
       <div class="hero-panel">
-        ${linaImage(mission.linaPose, `Lina orientando a missão ${mission.title}`)}
+        ${linaImage(lina.pose, lina.alt)}
       </div>
       <div class="content-panel">
         <div class="mission-topline">
           <span>Missão: ${escapeHtml(mission.concept)}</span>
           <span>${getTotalScore(state.scorecard)} pontos</span>
         </div>
+        ${operationStrip(state)}
         <p class="eyebrow">${escapeHtml(mission.character)} apresenta</p>
         <h1>${escapeHtml(mission.title)}</h1>
         <p class="lead">${escapeHtml(mission.briefing)}</p>
