@@ -417,10 +417,22 @@ test('mission screens show operation progress with active completed stages', asy
   harness.cleanup();
 });
 
-test('cota mission renders the million divided into proportional visual segments', async () => {
+test('cota mission reveals proportional visual segments only after allocation', async () => {
   const harness = await createMissionHarness('mission-cota');
-  const visual = harness.fixture.querySelector('.quota-visual');
-  assert(visual, 'missing quota visual');
+  const { fixture } = harness;
+  const initialVisual = fixture.querySelector('.quota-visual');
+  assert(initialVisual, 'missing quota visual');
+  assertEqual(initialVisual.querySelectorAll('.quota-unit').length, 10, 'initial quota unit count');
+  assert(!initialVisual.textContent.includes('Ana:'), 'quota visual revealed Ana answer before allocation');
+
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+
+  const visual = fixture.querySelector('.quota-visual');
   assertEqual(visual.querySelectorAll('.quota-segment').length, 4, 'quota segment count');
   for (const label of ['Ana', 'Bruno', 'Carlos', 'Disponível']) {
     assert(visual.textContent.includes(label), `missing quota segment ${label}`);

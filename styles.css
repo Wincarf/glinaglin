@@ -634,6 +634,18 @@ blockquote {
   background: white;
 }
 
+.quota-unit {
+  width: 10%;
+  border-right: 1px solid rgba(255, 255, 255, 0.7);
+  background: linear-gradient(180deg, var(--gold), #b98724);
+  animation: quota-fill 0.65s ease-out both;
+  animation-delay: calc(var(--i) * 0.05s);
+}
+
+.quota-unit:last-child {
+  border-right: 0;
+}
+
 .quota-segment {
   display: flex;
   min-width: 0;

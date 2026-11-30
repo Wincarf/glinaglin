@@ -105,7 +105,18 @@ function formatLedgerQuantity(quantity, index) {
   return quantity >= 0 ? `+${formatted}` : `−${formatted}`;
 }
 
-function quotaVisual() {
+function quotaVisual(revealAllocation) {
+  if (!revealAllocation) {
+    const units = Array.from({ length: 10 }, (_, index) => `<span class="quota-unit" style="--i:${index}"></span>`).join('');
+    return `
+      <section class="quota-visual" aria-label="Bloco visual de R$ 1 milhão dividido em cotas">
+        <div class="quota-visual-header"><strong>R$ 1.000.000 fictícios</strong><span>1.000 cotas</span></div>
+        <div class="quota-bar quota-units" aria-hidden="true">${units}</div>
+        <div class="quota-visual-legend"><span>Cada grupo visual representa 100 cotas. Calcule como distribuí-las na simulação.</span></div>
+      </section>
+    `;
+  }
+
   const segments = [
     { label: 'Ana', quotas: 100, percent: 10 },
     { label: 'Bruno', quotas: 200, percent: 20 },
@@ -165,7 +176,7 @@ function renderCota(state, container, handlers, mission) {
   `).join('');
 
   container.innerHTML = missionShell(mission, state, `
-    ${quotaVisual()}
+    ${quotaVisual(allocationComplete)}
     <div class="quota-grid">${structures}</div>
     <section class="task-card">
       <h2>1. Confirme o valor da cota</h2>
