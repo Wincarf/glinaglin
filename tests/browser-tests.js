@@ -276,7 +276,18 @@ test('cota mission validates allocation and advances after feedback', async () =
   harness.cleanup();
 });
 
-test('cota mission shows textual feedback for wrong allocation', async () => {
+test('cota mission shows floating points after a correct answer', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  const points = fixture.querySelector('.point-float');
+  assert(points, 'missing floating points');
+  assert(points.textContent.includes('+50'), 'floating points did not show +50');
+  harness.cleanup();
+});
+
+test('cota mission shows visual guidance for wrong allocation', async () => {
   const harness = await createMissionHarness('mission-cota');
   const { fixture } = harness;
   fixture.querySelector('[data-choice-id="1000"]')?.click();
@@ -285,8 +296,33 @@ test('cota mission shows textual feedback for wrong allocation', async () => {
   setInput(fixture, 'carlos', 300);
   setInput(fixture, 'available', 500);
   fixture.querySelector('button[name="submit-quotas"]')?.click();
-  assert(fixture.querySelector('.feedback.error')?.textContent.length > 0, 'missing textual error feedback');
+  const feedback = fixture.querySelector('.feedback.error');
+  assert(feedback?.textContent.length > 0, 'missing textual error feedback');
+  assert(feedback.querySelector('.feedback-icon'), 'missing visual error icon');
+  assert(feedback.textContent.includes('cota') || feedback.textContent.includes('divida'), 'missing corrective guidance');
   harness.cleanup();
+});
+
+test('completed mission shows a learning recap', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  const recap = fixture.querySelector('.mission-recap');
+  assert(recap, 'missing mission recap');
+  assert(recap.textContent.includes('Você aprendeu:'), 'mission recap missing learning label');
+  harness.cleanup();
+});
+
+test('reduced-motion styles cover floating feedback animation', async () => {
+  const css = await (await fetch('/styles.css')).text();
+  assert(css.includes('@media (prefers-reduced-motion: reduce)'), 'missing reduced-motion media query');
+  assert(css.includes('.point-float'), 'missing floating point animation styles');
 });
 
 test('tokenizacao mission awards completion and validates token purpose', async () => {

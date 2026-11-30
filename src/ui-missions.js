@@ -21,8 +21,18 @@ function isComplete(state, missionId, checkpointId) {
 function feedbackFor(state, missionId = null) {
   const feedback = state.ui?.feedback;
   if (!feedback || (missionId && feedback.missionId !== missionId)) return '';
-  const icon = feedback.type === 'success' ? '✓' : '!';
-  return `<div class="feedback ${escapeHtml(feedback.type)}" aria-live="polite"><strong>${icon}</strong> ${escapeHtml(feedback.message)}</div>`;
+  const success = feedback.type === 'success';
+  const icon = success ? '✓' : '!';
+  const points = success && feedback.pointsAwarded > 0
+    ? `<span class="point-float" aria-label="${feedback.pointsAwarded} pontos">+${feedback.pointsAwarded}</span>`
+    : '';
+  return `<div class="feedback ${escapeHtml(feedback.type)}" aria-live="polite"><span class="feedback-icon" aria-hidden="true">${icon}</span><span class="feedback-text">${escapeHtml(feedback.message)}</span>${points}</div>`;
+}
+
+function missionRecap(mission, state, ready = false) {
+  const complete = ready || state.missionProgress.completedMissions.includes(mission.id);
+  if (!complete) return '';
+  return `<section class="mission-recap celebration-pop" aria-live="polite"><strong>Você aprendeu:</strong> ${escapeHtml(mission.learning)}</section>`;
 }
 
 function linaImage(pose, alt) {
@@ -105,6 +115,7 @@ function renderCota(state, container, handlers, mission) {
       <div class="number-grid">${allocationInputs}</div>
       <button class="primary" type="button" name="submit-quotas" ${divisionComplete ? '' : 'disabled'}>Validar distribuição</button>
     </section>
+    ${missionRecap(mission, state)}
     ${allocationComplete ? continueButton() : ''}
   `);
 
@@ -138,6 +149,7 @@ function renderTokenizacao(state, container, handlers, mission) {
         <div class="options">${choiceButtons(mission.tokenQuestion.options)}</div>
       </section>
     ` : ''}
+    ${missionRecap(mission, state)}
     ${answered ? continueButton() : ''}
   `);
 
@@ -166,6 +178,7 @@ function renderCarteira(state, container, handlers, mission) {
       <button class="primary" type="button" name="submit-wallets">Distribuir tokens</button>
     </section>
     ${feedbackFor(state, 'carteira')}
+    ${missionRecap(mission, state)}
     ${complete ? continueButton() : ''}
   `);
 
@@ -207,6 +220,7 @@ function renderRegistro(state, container, handlers, mission) {
         <div class="options">${choiceButtons(mission.ledgerQuestion.options)}</div>
       </section>
     ` : ''}
+    ${missionRecap(mission, state)}
     ${answered ? continueButton() : ''}
   `);
 
@@ -232,6 +246,7 @@ function renderRisco(state, container, handlers, mission) {
       <h2>Eventos analisados</h2>
       <p>Você respondeu aos três eventos da operação. Agora o diagnóstico final ajudará a verificar o que ficou mais claro.</p>
     </section>
+    ${missionRecap(mission, state, true)}
     ${continueButton()}
   `;
 

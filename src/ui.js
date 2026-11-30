@@ -4,6 +4,7 @@ import {
   SIMULATION_NOTICE
 } from './content.js';
 import { validateQuotaAllocation, validateWalletDistribution } from './rules.js';
+import { getTotalScore } from './scoring.js';
 import { buildExportPayload } from './results.js';
 import { renderMission, renderTeachBack } from './ui-missions.js';
 import { renderReport } from './ui-report.js';
@@ -190,12 +191,12 @@ function findChoiceDefinition(missionId, checkpointId) {
   return null;
 }
 
-function withFeedback(state, missionId, type, message) {
+function withFeedback(state, missionId, type, message, extra = {}) {
   return {
     ...state,
     ui: {
       ...state.ui,
-      feedback: { missionId, type, message }
+      feedback: { missionId, type, message, ...extra }
     }
   };
 }
@@ -213,6 +214,7 @@ function clearFeedback(state) {
 function completeWithFeedback(state, missionId, checkpointId, outcome, answerSnapshot, messages) {
   const key = `${missionId}.${checkpointId}`;
   const firstAttempt = !state.attempts[key];
+  const scoreBefore = getTotalScore(state.scorecard);
   const next = completeCheckpointState(
     state,
     missionId,
@@ -220,7 +222,14 @@ function completeWithFeedback(state, missionId, checkpointId, outcome, answerSna
     { ...outcome, firstAttempt },
     answerSnapshot
   );
-  return withFeedback(next, missionId, outcome.correct ? 'success' : 'error', outcome.correct ? messages.correct : messages.incorrect);
+  const pointsAwarded = getTotalScore(next.scorecard) - scoreBefore;
+  return withFeedback(
+    next,
+    missionId,
+    outcome.correct ? 'success' : 'error',
+    outcome.correct ? messages.correct : messages.incorrect,
+    { pointsAwarded }
+  );
 }
 
 export function createHandlers(dispatch, getState = () => null) {
@@ -277,6 +286,7 @@ export function createHandlers(dispatch, getState = () => null) {
     submitWalletDistribution(values) {
       dispatch(state => {
         const validation = validateWalletDistribution(values);
+        const scoreBefore = getTotalScore(state.scorecard);
         const numeric = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Number(value)]));
         const checkpoints = [
           ['wallet-ana', numeric.ana === 100],
@@ -300,7 +310,8 @@ export function createHandlers(dispatch, getState = () => null) {
           next,
           'carteira',
           validation.valid ? 'success' : 'error',
-          validation.valid ? 'Muito bem! Cada investidor recebeu a quantidade correspondente à sua participação na simulação.' : incorrect
+          validation.valid ? 'Muito bem! Cada investidor recebeu a quantidade correspondente à sua participação na simulação.' : incorrect,
+          { pointsAwarded: getTotalScore(next.scorecard) - scoreBefore }
         );
       });
     },
