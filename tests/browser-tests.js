@@ -126,6 +126,75 @@ test('mission rules validate quotas wallets ledger and risk choices', async () =
   assert(validateRiskChoice('security', 'secure-credentials'), 'correct security choice rejected');
 });
 
+test('game state transitions and records learning answers', async () => {
+  const {
+    createGameState,
+    startSession,
+    setParticipantCode,
+    advanceStage,
+    answerAssessment,
+    completeAssessment,
+    completeCheckpoint,
+    serializeState,
+    restoreState
+  } = await import('/src/state.js');
+
+  const initial = createGameState();
+  assertEqual(initial.stage, 'welcome', 'initial stage');
+
+  const started = startSession(initial, '2026-11-30T21:00:00.000Z');
+  assertEqual(started.stage, 'participant-code', 'started stage');
+  assertEqual(started.startedAt, '2026-11-30T21:00:00.000Z', 'startedAt');
+
+  assertEqual(setParticipantCode(started, '').participantCode, 'P01', 'blank participant code');
+  const coded = setParticipantCode(started, 'P07');
+  assertEqual(coded.participantCode, 'P07', 'participant code');
+  assertEqual(advanceStage(coded).stage, 'assessment-pre', 'assessment pre stage');
+
+  const assessed = answerAssessment(advanceStage(coded), 'pre', 'pre-cota', 'fraction');
+  assertEqual(assessed.assessment.pre.answers['pre-cota'], 'fraction', 'pre answer stored');
+  assertEqual(completeAssessment(assessed, 'pre').stage, 'briefing', 'briefing stage');
+
+  const checkpointed = completeCheckpoint(assessed, 'cota', 'division-total', {
+    correct: true,
+    firstAttempt: true
+  }, { choiceId: '1000' });
+  assert(checkpointed.firstAnswers['cota.division-total'], 'first answer missing');
+  assert(checkpointed.finalAnswers['cota.division-total'], 'final answer missing');
+
+  const restored = restoreState(serializeState(checkpointed));
+  assertEqual(restored.participantCode, checkpointed.participantCode, 'roundtrip participant');
+  assertEqual(restored.stage, checkpointed.stage, 'roundtrip stage');
+  assertEqual(restoreState('{broken json'), null, 'corrupted JSON did not return null');
+});
+
+test('export payload is anonymized and includes learning record', async () => {
+  const { createGameState, startSession, setParticipantCode, answerAssessment, completeCheckpoint } = await import('/src/state.js');
+  const { buildExportPayload } = await import('/src/results.js');
+
+  let state = startSession(createGameState(), '2026-11-30T21:00:00.000Z');
+  state = setParticipantCode(state, 'P07');
+  state = answerAssessment(state, 'pre', 'pre-cota', 'fraction');
+  state = completeCheckpoint(state, 'cota', 'division-total', {
+    correct: true,
+    firstAttempt: true
+  }, { choiceId: '1000' });
+  state = { ...state, teachBack: 'Token não garante lucro nem comprador.' };
+
+  const payload = buildExportPayload(state);
+  assertEqual(payload.participantCode, 'P07', 'export participant code');
+  assert('durationSeconds' in payload, 'missing duration');
+  assert(payload.assessment?.pre?.answers?.['pre-cota'], 'missing pre answers');
+  assert(payload.scoreByMission?.cota !== undefined, 'missing mission score');
+  assertEqual(payload.teachBack, 'Token não garante lucro nem comprador.', 'missing teach-back');
+  assert(payload.firstAnswers['cota.division-total'], 'missing first answers');
+  assert(payload.finalAnswers['cota.division-total'], 'missing final answers');
+
+  for (const forbiddenKey of ['name', 'email', 'phone', 'cpf', 'document', 'personalFinance']) {
+    assert(!(forbiddenKey in payload), `personal data key exported: ${forbiddenKey}`);
+  }
+});
+
 async function runTests() {
   await nextTick();
   const failures = [];
