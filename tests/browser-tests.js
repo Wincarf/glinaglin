@@ -431,6 +431,8 @@ test('restart clears the game and returns to welcome', async () => {
 
 async function runTests() {
   await nextTick();
+  const e2eModule = await import('/tests/e2e-flow.js');
+  e2eModule.registerE2ETests({ test, assert, assertEqual, nextTick, createMissionHarness });
   const failures = [];
   let passed = 0;
 

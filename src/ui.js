@@ -75,8 +75,8 @@ function renderParticipantCode(root, state, handlers) {
   });
 }
 
-function assessmentQuestionsFor(stage) {
-  return stage === 'assessment-post' ? ASSESSMENT_QUESTIONS.post : ASSESSMENT_QUESTIONS.pre;
+function assessmentQuestionsFor(phase) {
+  return phase === 'post' ? ASSESSMENT_QUESTIONS.post : ASSESSMENT_QUESTIONS.pre;
 }
 
 function renderAssessment(root, state, handlers, phase) {
