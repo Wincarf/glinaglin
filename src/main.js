@@ -1,11 +1,24 @@
-const app = document.querySelector('#app');
+import { createHandlers, renderApp } from './ui.js';
+import { createGameState, loadStoredState, saveState } from './state.js';
 
-if (app) {
-  app.innerHTML = `
-    <section class="welcome-card" aria-labelledby="game-title">
-      <img src="assets/lina/lina-ola.png" alt="Lina acenando">
-      <h1 id="game-title">Glina Glin</h1>
-      <p>Simulação educativa fictícia sobre cotas, tokenização, carteiras, registros e riscos.</p>
-    </section>
-  `;
+const root = document.querySelector('#app');
+let state = loadStoredState() || createGameState();
+let handlers;
+
+function dispatch(update) {
+  state = update(state);
+  saveState(state);
+  renderApp(state, root, handlers);
 }
+
+handlers = createHandlers(dispatch);
+
+if (root) {
+  renderApp(state, root, handlers);
+}
+
+window.GlinaGlinApp = {
+  getState: () => state,
+  dispatch,
+  handlers
+};

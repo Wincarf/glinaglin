@@ -195,6 +195,39 @@ test('export payload is anonymized and includes learning record', async () => {
   }
 });
 
+test('ui shell renders welcome accessibly', async () => {
+  const { createGameState } = await import('/src/state.js');
+  const { renderApp } = await import('/src/ui.js');
+  const fixture = document.createElement('div');
+  document.body.appendChild(fixture);
+
+  renderApp(createGameState(), fixture, {});
+  assert(fixture.querySelector('h1')?.textContent.includes('Glina Glin'), 'missing ui title');
+  assert(fixture.querySelector('img[alt*="Lina"]'), 'missing Lina image');
+  assert(fixture.querySelector('button[name="start"]'), 'missing start button');
+  fixture.remove();
+});
+
+test('diagnostic screen shows one accessible question at a time', async () => {
+  const { createGameState } = await import('/src/state.js');
+  const { renderApp } = await import('/src/ui.js');
+  const fixture = document.createElement('div');
+  document.body.appendChild(fixture);
+  const state = { ...createGameState(), stage: 'assessment-pre' };
+
+  renderApp(state, fixture, {});
+  assertEqual(fixture.querySelectorAll('.assessment-question').length, 1, 'visible question count');
+  assert(fixture.querySelector('.question-progress')?.textContent.includes('Pergunta 1'), 'missing question progress');
+  assert(fixture.querySelectorAll('.assessment-question button').length >= 3, 'missing option buttons');
+  assert(fixture.querySelector('.feedback[aria-live]'), 'missing textual live feedback region');
+  fixture.remove();
+});
+
+test('keyboard focus styling exists', async () => {
+  const css = await (await fetch('/styles.css')).text();
+  assert(css.includes(':focus-visible'), 'missing :focus-visible rule');
+});
+
 async function runTests() {
   await nextTick();
   const failures = [];
