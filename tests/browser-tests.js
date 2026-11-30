@@ -375,6 +375,9 @@ test('journey progress bar reflects current stage and final completion', async (
 test('home control asks confirmation and preserves the resume point', async () => {
   const harness = await createMissionHarness('mission-cota');
   const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 111);
+  setInput(fixture, 'bruno', 222);
   const homeButton = fixture.querySelector('button[name="open-home-confirmation"]');
   assert(homeButton, 'missing home control');
   homeButton.click();
@@ -392,6 +395,8 @@ test('home control asks confirmation and preserves the resume point', async () =
   resumeButton.click();
   assertEqual(harness.getState().stage, 'mission-cota', 'continue did not restore mission stage');
   assert(!harness.getState().resumeStage, 'resume point was not cleared');
+  assertEqual(fixture.querySelector('[name="ana"]')?.value, '111', 'unsubmitted Ana quota was not preserved');
+  assertEqual(fixture.querySelector('[name="bruno"]')?.value, '222', 'unsubmitted Bruno quota was not preserved');
   harness.cleanup();
 });
 

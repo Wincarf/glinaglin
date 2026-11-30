@@ -216,7 +216,7 @@ function appendGlobalControls(root, state, handlers) {
   wrapper.querySelector('.sound-toggle')?.addEventListener('click', () => handlers.toggleSound?.());
   wrapper.querySelector('button[name="open-home-confirmation"]')?.addEventListener('click', () => handlers.requestHomeConfirmation?.());
   wrapper.querySelector('button[name="cancel-home"]')?.addEventListener('click', () => handlers.cancelHomeConfirmation?.());
-  wrapper.querySelector('button[name="confirm-home"]')?.addEventListener('click', () => handlers.confirmHome?.());
+  wrapper.querySelector('button[name="confirm-home"]')?.addEventListener('click', () => handlers.confirmHome?.(captureEditableValues(root)));
 
   if (!root.dataset.clickSoundBound) {
     root.addEventListener('click', event => {
@@ -278,6 +278,8 @@ export function renderApp(state, root, handlers) {
 
   if (previousStage === state.stage) {
     restoreEditableValues(root, editableValues);
+  } else {
+    restoreEditableValues(root, state.resumeDrafts?.[state.stage] || []);
   }
   appendJourneyProgress(root, state);
   appendGlobalControls(root, state, handlers);
@@ -393,11 +395,15 @@ export function createHandlers(dispatch, getState = () => null) {
         }
       }));
     },
-    confirmHome() {
+    confirmHome(draftValues = []) {
       dispatch(state => ({
         ...state,
         stage: 'welcome',
         resumeStage: state.stage === 'welcome' ? state.resumeStage : state.stage,
+        resumeDrafts: {
+          ...(state.resumeDrafts || {}),
+          ...(draftValues.length ? { [state.stage]: draftValues } : {})
+        },
         updatedAt: new Date().toISOString(),
         ui: {
           ...state.ui,
