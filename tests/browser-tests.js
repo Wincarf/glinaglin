@@ -345,6 +345,8 @@ test('cota mission shows visual guidance for wrong allocation', async () => {
   assert(feedback?.textContent.length > 0, 'missing textual error feedback');
   assert(feedback.querySelector('.feedback-icon'), 'missing visual error icon');
   assert(feedback.textContent.includes('cota') || feedback.textContent.includes('divida'), 'missing corrective guidance');
+  const allocationCard = fixture.querySelectorAll('.task-card')[1];
+  assert(allocationCard.compareDocumentPosition(feedback) & Node.DOCUMENT_POSITION_FOLLOWING, 'allocation feedback is not positioned after the allocation task');
   harness.cleanup();
 });
 

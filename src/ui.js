@@ -250,7 +250,7 @@ function completeWithFeedback(state, missionId, checkpointId, outcome, answerSna
     missionId,
     outcome.correct ? 'success' : 'error',
     outcome.correct ? messages.correct : messages.incorrect,
-    { pointsAwarded }
+    { pointsAwarded, checkpointId }
   );
 }
 

@@ -176,6 +176,9 @@ function renderCota(state, container, handlers, mission) {
     </label>
   `).join('');
 
+  const cotaFeedback = feedbackFor(state, 'cota');
+  const allocationFeedback = state.ui?.feedback?.checkpointId === 'quota-allocation';
+
   container.innerHTML = missionShell(mission, state, `
     ${quotaVisual(allocationComplete)}
     <div class="quota-grid">${structures}</div>
@@ -184,13 +187,14 @@ function renderCota(state, container, handlers, mission) {
       <p>${escapeHtml(mission.divisionQuestion.prompt)}</p>
       <div class="options">${choiceButtons(mission.divisionQuestion.options)}</div>
     </section>
-    ${feedbackFor(state, 'cota')}
+    ${allocationFeedback ? '' : cotaFeedback}
     <section class="task-card">
       <h2>2. Distribua as 1.000 cotas</h2>
       <p id="quota-help">Use o cálculo: valor investido ÷ R$ 1.000 por cota.</p>
       <div class="number-grid">${allocationInputs}</div>
       <button class="primary" type="button" name="submit-quotas" ${divisionComplete ? '' : 'disabled'}>Validar distribuição</button>
     </section>
+    ${allocationFeedback ? cotaFeedback : ''}
     ${missionRecap(mission, state)}
     ${allocationComplete ? continueButton() : ''}
   `);
