@@ -72,6 +72,60 @@ test('educational content avoids inappropriate investment promises', async () =>
   }
 });
 
+test('scoring awards checkpoints and classifications correctly', async () => {
+  const { MISSION_CONTENT } = await import('/src/content.js');
+  const { createScorecard, awardCheckpoint, getTotalScore, getClassification } = await import('/src/scoring.js');
+
+  const firstTry = awardCheckpoint(createScorecard(MISSION_CONTENT), 'tokenizacao', 'token-purpose', {
+    correct: true,
+    firstAttempt: true
+  });
+  assertEqual(getTotalScore(firstTry), 150, 'first-try score');
+
+  const corrected = awardCheckpoint(createScorecard(MISSION_CONTENT), 'tokenizacao', 'token-purpose', {
+    correct: true,
+    firstAttempt: false
+  });
+  assertEqual(getTotalScore(corrected), 75, 'corrected score');
+
+  const completion = awardCheckpoint(createScorecard(MISSION_CONTENT), 'tokenizacao', 'start-tokenization', {
+    correct: true,
+    firstAttempt: true,
+    completionOnly: true
+  });
+  assertEqual(getTotalScore(completion), 50, 'completion score');
+
+  assertEqual(getClassification(950), 'Mestre da operação', 'classification 950');
+  assertEqual(getClassification(750), 'Estruturador experiente', 'classification 750');
+  assertEqual(getClassification(600), 'Em desenvolvimento', 'classification 600');
+  assertEqual(getClassification(300), 'Precisa de mais prática', 'classification 300');
+});
+
+test('mission rules validate quotas wallets ledger and risk choices', async () => {
+  const {
+    calculateQuotaCount,
+    validateQuotaAllocation,
+    validateWalletDistribution,
+    validateLedgerChoice,
+    validateRiskChoice
+  } = await import('/src/rules.js');
+
+  assertEqual(calculateQuotaCount(100000, 1000), 100, 'Ana quota count');
+  assertEqual(calculateQuotaCount(200000, 1000), 200, 'Bruno quota count');
+  assertEqual(calculateQuotaCount(300000, 1000), 300, 'Carlos quota count');
+
+  assert(validateQuotaAllocation({ ana: 100, bruno: 200, carlos: 300, available: 400 }).valid, 'valid quota allocation rejected');
+  assert(validateWalletDistribution({ ana: 100, bruno: 200, carlos: 300 }).valid, 'valid wallet distribution rejected');
+  assert(!validateWalletDistribution({ ana: 100, bruno: 250, carlos: 300 }).valid, 'wrong Bruno distribution accepted');
+  assert(!validateWalletDistribution({ ana: 100, bruno: 200, carlos: 301 }).valid, 'wrong Carlos distribution accepted');
+  assert(!validateWalletDistribution({ ana: 400, bruno: 400, carlos: 400 }).valid, 'over-allocation accepted');
+
+  assert(validateLedgerChoice('transfer'), 'correct ledger choice rejected');
+  assert(validateRiskChoice('delay', 'communicate'), 'correct delay choice rejected');
+  assert(validateRiskChoice('liquidity', 'explain-liquidity'), 'correct liquidity choice rejected');
+  assert(validateRiskChoice('security', 'secure-credentials'), 'correct security choice rejected');
+});
+
 async function runTests() {
   await nextTick();
   const failures = [];
