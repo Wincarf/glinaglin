@@ -310,6 +310,7 @@ test('sound toggle preserves unsubmitted numeric input values', async () => {
   await nextTick();
   assertEqual(fixture.querySelector('[name="ana"]')?.value, '111', 'sound toggle cleared Ana input');
   assertEqual(fixture.querySelector('[name="bruno"]')?.value, '222', 'sound toggle cleared Bruno input');
+  assertEqual(fixture.querySelector('#wallet-remaining')?.textContent, '667', 'sound toggle left stale wallet remaining balance');
   harness.cleanup();
 });
 

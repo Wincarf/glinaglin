@@ -178,7 +178,10 @@ function restoreEditableValues(root, snapshot) {
   const controls = [...root.querySelectorAll('input, textarea')];
   for (const saved of snapshot) {
     const control = controls.find(item => (item.name || item.id) === saved.key && (item.type || item.tagName.toLowerCase()) === saved.type);
-    if (control) control.value = saved.value;
+    if (control && control.value !== saved.value) {
+      control.value = saved.value;
+      control.dispatchEvent(new Event('input', { bubbles: true }));
+    }
   }
 }
 
