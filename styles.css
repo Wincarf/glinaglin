@@ -479,6 +479,31 @@ blockquote {
   border-color: var(--orange);
 }
 
+.global-controls {
+  position: fixed;
+  z-index: 20;
+  top: 0.8rem;
+  right: 0.8rem;
+}
+
+.sound-toggle {
+  min-height: 44px;
+  padding: 0.55rem 0.85rem;
+  border: 2px solid var(--navy);
+  border-radius: 999px;
+  color: var(--navy);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 0.3rem 0.9rem rgba(16, 42, 67, 0.14);
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.sound-toggle[aria-pressed="true"] {
+  color: white;
+  background: var(--teal);
+  border-color: var(--teal);
+}
+
 .feedback {
   position: relative;
   display: flex;

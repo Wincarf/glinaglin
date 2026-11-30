@@ -8,6 +8,7 @@ import { getTotalScore } from './scoring.js';
 import { buildExportPayload } from './results.js';
 import { renderMission, renderTeachBack } from './ui-missions.js';
 import { renderReport } from './ui-report.js';
+import { isSoundEnabled, playSound, toggleSound as toggleSoundPreference } from './audio.js';
 import {
   advanceStage as advanceStateStage,
   answerAssessment as answerAssessmentState,
@@ -144,6 +145,25 @@ function renderPlaceholder(root, state) {
   `, 'lina-bracos-cruzados.png', 'Lina confiante');
 }
 
+function appendGlobalControls(root, handlers) {
+  const enabled = isSoundEnabled();
+  const wrapper = document.createElement('div');
+  wrapper.className = 'global-controls';
+  wrapper.innerHTML = `<button class="sound-toggle" type="button" aria-pressed="${enabled}" aria-label="${enabled ? 'Desligar som' : 'Ligar som'}">${enabled ? 'Som ligado' : 'Som desligado'}</button>`;
+  root.appendChild(wrapper);
+  wrapper.querySelector('.sound-toggle')?.addEventListener('click', () => handlers.toggleSound?.());
+
+  if (!root.dataset.clickSoundBound) {
+    root.addEventListener('click', event => {
+      const button = event.target.closest?.('button');
+      if (button && !button.classList.contains('sound-toggle')) {
+        playSound('click');
+      }
+    });
+    root.dataset.clickSoundBound = 'true';
+  }
+}
+
 export function renderApp(state, root, handlers) {
   if (!root) return;
 
@@ -166,6 +186,8 @@ export function renderApp(state, root, handlers) {
   } else {
     renderPlaceholder(root, state);
   }
+
+  appendGlobalControls(root, handlers);
 }
 
 function findChoiceDefinition(missionId, checkpointId) {
@@ -237,6 +259,17 @@ export function createHandlers(dispatch, getState = () => null) {
     startSession() {
       dispatch(state => startSessionState(state, new Date().toISOString()));
     },
+    toggleSound() {
+      const enabled = toggleSoundPreference();
+      if (enabled) playSound('click');
+      dispatch(state => ({
+        ...state,
+        ui: {
+          ...state.ui,
+          soundEnabled: enabled
+        }
+      }));
+    },
     setParticipantCode(code) {
       dispatch(state => setParticipantCodeState(state, code));
     },
@@ -250,9 +283,10 @@ export function createHandlers(dispatch, getState = () => null) {
       dispatch(state => clearFeedback(advanceStateStage(state)));
     },
     submitChoice(missionId, checkpointId, choiceId) {
+      let correct = false;
       dispatch(state => {
         const definition = findChoiceDefinition(missionId, checkpointId);
-        const correct = definition?.correctOptionId === choiceId;
+        correct = definition?.correctOptionId === choiceId;
         return completeWithFeedback(
           state,
           missionId,
@@ -265,10 +299,13 @@ export function createHandlers(dispatch, getState = () => null) {
           }
         );
       });
+      playSound(correct ? 'success' : 'error');
     },
     submitQuotaAllocation(values) {
+      let valid = false;
       dispatch(state => {
         const validation = validateQuotaAllocation(values);
+        valid = validation.valid;
         const incorrect = Object.values(validation.errors).join(' ') || 'Confira as quantidades informadas.';
         return completeWithFeedback(
           state,
@@ -282,10 +319,13 @@ export function createHandlers(dispatch, getState = () => null) {
           }
         );
       });
+      playSound(valid ? 'success' : 'error');
     },
     submitWalletDistribution(values) {
+      let valid = false;
       dispatch(state => {
         const validation = validateWalletDistribution(values);
+        valid = validation.valid;
         const scoreBefore = getTotalScore(state.scorecard);
         const numeric = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Number(value)]));
         const checkpoints = [
@@ -314,6 +354,7 @@ export function createHandlers(dispatch, getState = () => null) {
           { pointsAwarded: getTotalScore(next.scorecard) - scoreBefore }
         );
       });
+      playSound(valid ? 'wallet' : 'error');
     },
     inspectLedger() {
       dispatch(state => completeWithFeedback(
@@ -324,6 +365,7 @@ export function createHandlers(dispatch, getState = () => null) {
         { inspected: true },
         { correct: 'Registro consultado. Compare as movimentações com o saldo atual de Bruno.', incorrect: '' }
       ));
+      playSound('success');
     },
     startTokenization() {
       dispatch(state => completeWithFeedback(
@@ -334,6 +376,7 @@ export function createHandlers(dispatch, getState = () => null) {
         { tokenized: true },
         { correct: 'Simulação concluída: 1.000 cotas foram representadas por 1.000 tokens.', incorrect: '' }
       ));
+      playSound('tokenize');
     },
     saveTeachBack(text) {
       dispatch(state => {

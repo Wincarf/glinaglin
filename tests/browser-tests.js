@@ -228,6 +228,51 @@ test('keyboard focus styling exists', async () => {
   assert(css.includes(':focus-visible'), 'missing :focus-visible rule');
 });
 
+test('sound toggle exists with pressed state and changes label', async () => {
+  const { createGameState } = await import('/src/state.js');
+  const { renderApp, createHandlers } = await import('/src/ui.js');
+  const fixture = document.createElement('div');
+  document.body.appendChild(fixture);
+  let state = createGameState();
+  const dispatch = update => {
+    state = update(state);
+    renderApp(state, fixture, handlers);
+  };
+  const handlers = createHandlers(dispatch, () => state);
+  renderApp(state, fixture, handlers);
+
+  const toggle = fixture.querySelector('.sound-toggle');
+  assert(toggle, 'missing sound toggle');
+  assert(toggle.hasAttribute('aria-pressed'), 'sound toggle missing aria-pressed');
+  const beforePressed = toggle.getAttribute('aria-pressed');
+  const beforeLabel = toggle.textContent;
+  toggle.click();
+  await nextTick();
+  const after = fixture.querySelector('.sound-toggle');
+  assert(after.getAttribute('aria-pressed') !== beforePressed, 'sound pressed state did not change');
+  assert(after.textContent !== beforeLabel, 'sound label did not change');
+  fixture.remove();
+});
+
+test('audio preference can be disabled and playback fails safe', async () => {
+  const audio = await import('/src/audio.js');
+  audio.setSoundEnabled(false);
+  assertEqual(audio.isSoundEnabled(), false, 'sound preference was not disabled');
+  let threw = false;
+  try {
+    audio.playSound('success');
+  } catch {
+    threw = true;
+  }
+  assert(!threw, 'muted playback threw');
+  audio.setSoundEnabled(true);
+});
+
+test('sound toggle styles exist', async () => {
+  const css = await (await fetch('/styles.css')).text();
+  assert(css.includes('.sound-toggle'), 'missing sound toggle styles');
+});
+
 async function createMissionHarness(stage, customize = state => state) {
   const stateModule = await import('/src/state.js');
   const uiModule = await import('/src/ui.js');
