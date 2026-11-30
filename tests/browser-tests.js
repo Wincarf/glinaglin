@@ -228,18 +228,18 @@ test('keyboard focus styling exists', async () => {
   assert(css.includes(':focus-visible'), 'missing :focus-visible rule');
 });
 
-async function createMissionHarness(stage) {
+async function createMissionHarness(stage, customize = state => state) {
   const stateModule = await import('/src/state.js');
   const uiModule = await import('/src/ui.js');
   const fixture = document.createElement('div');
   document.body.appendChild(fixture);
-  let state = { ...stateModule.createGameState(), stage };
+  let state = customize({ ...stateModule.createGameState(), stage });
   let handlers;
   const dispatch = update => {
     state = update(state);
     uiModule.renderApp(state, fixture, handlers);
   };
-  handlers = uiModule.createHandlers(dispatch);
+  handlers = uiModule.createHandlers(dispatch, () => state);
   uiModule.renderApp(state, fixture, handlers);
   return {
     fixture,
@@ -380,6 +380,53 @@ test('missions do not require pointer drag', async () => {
     assert(!harness.fixture.querySelector('[draggable="true"]'), `drag required in ${stage}`);
     harness.cleanup();
   }
+});
+
+test('final report displays score diagnostics concepts export controls and restart', async () => {
+  const harness = await createMissionHarness('report', state => ({
+    ...state,
+    participantCode: 'P07',
+    teachBack: 'Token não garante lucro nem venda rápida.',
+    assessment: {
+      pre: { answers: { 'pre-cota': 'fraction' }, completed: true },
+      post: { answers: { 'post-cota': 'hundred' }, completed: true }
+    }
+  }));
+  const { fixture } = harness;
+
+  assert(fixture.querySelector('.total-score'), 'missing total score');
+  assert(fixture.textContent.includes('Precisa de mais prática') || fixture.textContent.includes('Em desenvolvimento'), 'missing classification');
+  assertEqual(fixture.querySelectorAll('.mission-score').length, 5, 'mission score count');
+  assertEqual(fixture.querySelectorAll('.concept-summary').length, 5, 'concept summary count');
+  assert(fixture.querySelector('.assessment-comparison'), 'missing assessment comparison');
+  assert(fixture.textContent.includes('Token não garante lucro nem venda rápida.'), 'missing teach-back');
+  assert(fixture.querySelector('button[name="restart"]')?.textContent.includes('Jogar novamente'), 'missing restart button');
+  assert(fixture.querySelector('button[name="copy-result"]'), 'missing copy control');
+  assert(fixture.querySelector('button[name="download-result"]'), 'missing download control');
+  harness.cleanup();
+});
+
+test('copied report payload is valid anonymized JSON', async () => {
+  const harness = await createMissionHarness('report', state => ({
+    ...state,
+    participantCode: 'P07',
+    teachBack: 'Depende das condições da operação e de compradores.'
+  }));
+  const exported = await harness.handlers.copyResult();
+  const payload = JSON.parse(exported);
+  assertEqual(payload.participantCode, 'P07', 'copied participant code');
+  assertEqual(payload.teachBack, 'Depende das condições da operação e de compradores.', 'copied teach-back');
+  for (const forbiddenKey of ['name', 'email', 'phone', 'cpf', 'document', 'personalFinance']) {
+    assert(!(forbiddenKey in payload), `personal data key copied: ${forbiddenKey}`);
+  }
+  harness.cleanup();
+});
+
+test('restart clears the game and returns to welcome', async () => {
+  const harness = await createMissionHarness('report');
+  harness.fixture.querySelector('button[name="restart"]')?.click();
+  assertEqual(harness.getState().stage, 'welcome', 'restart did not return to welcome');
+  harness.cleanup();
 });
 
 async function runTests() {

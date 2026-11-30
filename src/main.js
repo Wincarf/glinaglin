@@ -11,7 +11,7 @@ function dispatch(update) {
   renderApp(state, root, handlers);
 }
 
-handlers = createHandlers(dispatch);
+handlers = createHandlers(dispatch, () => state);
 
 if (root) {
   renderApp(state, root, handlers);

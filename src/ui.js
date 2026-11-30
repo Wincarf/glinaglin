@@ -4,7 +4,9 @@ import {
   SIMULATION_NOTICE
 } from './content.js';
 import { validateQuotaAllocation, validateWalletDistribution } from './rules.js';
+import { buildExportPayload } from './results.js';
 import { renderMission, renderTeachBack } from './ui-missions.js';
+import { renderReport } from './ui-report.js';
 import {
   advanceStage as advanceStateStage,
   answerAssessment as answerAssessmentState,
@@ -158,6 +160,8 @@ export function renderApp(state, root, handlers) {
     renderMission(state, root, handlers);
   } else if (state.stage === 'teach-back') {
     renderTeachBack(state, root, handlers);
+  } else if (state.stage === 'report') {
+    renderReport(state, root, handlers);
   } else {
     renderPlaceholder(root, state);
   }
@@ -219,7 +223,7 @@ function completeWithFeedback(state, missionId, checkpointId, outcome, answerSna
   return withFeedback(next, missionId, outcome.correct ? 'success' : 'error', outcome.correct ? messages.correct : messages.incorrect);
 }
 
-export function createHandlers(dispatch) {
+export function createHandlers(dispatch, getState = () => null) {
   return {
     startSession() {
       dispatch(state => startSessionState(state, new Date().toISOString()));
@@ -343,6 +347,27 @@ export function createHandlers(dispatch) {
         next.updatedAt = new Date().toISOString();
         return clearFeedback(next);
       });
+    },
+    copyResult() {
+      const state = getState();
+      const json = JSON.stringify(buildExportPayload(state), null, 2);
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(json).catch(() => {});
+      }
+      return json;
+    },
+    downloadResult() {
+      const state = getState();
+      const json = JSON.stringify(buildExportPayload(state), null, 2);
+      const filename = `glina-glin-resultado-${state.participantCode || 'P01'}.json`;
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+      return { filename, json };
     },
     restart() {
       clearStoredState();

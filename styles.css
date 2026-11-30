@@ -257,6 +257,84 @@ blockquote {
   font-weight: 800;
 }
 
+.total-score {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  color: var(--navy);
+}
+
+.total-score strong {
+  font-size: clamp(3rem, 10vw, 5rem);
+  line-height: 1;
+}
+
+.total-score span {
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.classification {
+  display: inline-block;
+  margin: 0.3rem 0 1rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  color: white;
+  background: var(--teal);
+  font-weight: 900;
+}
+
+.score-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.mission-score {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem;
+  border-radius: 0.7rem;
+  background: #eef4f8;
+}
+
+.assessment-comparison table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.assessment-comparison th,
+.assessment-comparison td {
+  padding: 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.concept-summary {
+  margin: 0.8rem 0;
+  padding: 0.8rem;
+  border-left: 4px solid var(--teal);
+  background: #f7fafc;
+}
+
+.concept-summary h3 {
+  margin: 0 0 0.3rem;
+  color: var(--navy);
+  text-transform: capitalize;
+}
+
+.concept-summary p {
+  margin: 0;
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin: 1rem 0;
+}
+
 .mission-topline {
   display: flex;
   flex-wrap: wrap;
