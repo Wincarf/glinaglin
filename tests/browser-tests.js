@@ -400,6 +400,55 @@ test('mission screens show operation progress with active completed stages', asy
   harness.cleanup();
 });
 
+test('cota mission renders the million divided into proportional visual segments', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const visual = harness.fixture.querySelector('.quota-visual');
+  assert(visual, 'missing quota visual');
+  assertEqual(visual.querySelectorAll('.quota-segment').length, 4, 'quota segment count');
+  for (const label of ['Ana', 'Bruno', 'Carlos', 'Disponível']) {
+    assert(visual.textContent.includes(label), `missing quota segment ${label}`);
+  }
+  harness.cleanup();
+});
+
+test('tokenizacao mission activates cotas-to-tokens transformation scene', async () => {
+  const harness = await createMissionHarness('mission-tokenizacao');
+  harness.fixture.querySelector('button[name="start-tokenization"]')?.click();
+  const scene = harness.fixture.querySelector('.token-transform.active');
+  assert(scene, 'missing active token transformation scene');
+  assert(scene.querySelectorAll('.token-dot').length >= 5, 'missing animated token dots');
+  harness.cleanup();
+});
+
+test('carteira mission shows tokens entering investor wallets', async () => {
+  const harness = await createMissionHarness('mission-carteira');
+  const { fixture } = harness;
+  assert(fixture.querySelector('.wallet-scene'), 'missing wallet scene');
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  fixture.querySelector('button[name="submit-wallets"]')?.click();
+  assert(fixture.querySelectorAll('.wallet-token.active').length >= 3, 'wallet tokens did not activate');
+  harness.cleanup();
+});
+
+test('registro mission highlights the negative fifty ledger movement', async () => {
+  const harness = await createMissionHarness('mission-registro');
+  harness.fixture.querySelector('button[name="inspect-ledger"]')?.click();
+  const highlight = harness.fixture.querySelector('.ledger-highlight');
+  assert(highlight, 'missing highlighted ledger row');
+  assert(highlight.textContent.includes('−50'), 'highlighted row does not show -50');
+  harness.cleanup();
+});
+
+test('risco mission presents events as incident alerts', async () => {
+  const harness = await createMissionHarness('mission-risco');
+  const badge = harness.fixture.querySelector('.risk-event .incident-badge');
+  assert(badge, 'missing incident badge');
+  assert(badge.textContent.toLowerCase().includes('incidente') || badge.textContent.toLowerCase().includes('alerta'), 'incident badge missing alert label');
+  harness.cleanup();
+});
+
 test('tokenizacao mission awards completion and validates token purpose', async () => {
   const harness = await createMissionHarness('mission-tokenizacao');
   const { fixture } = harness;

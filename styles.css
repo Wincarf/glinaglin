@@ -507,6 +507,214 @@ blockquote {
 
 .risk-event {
   border-color: var(--orange);
+  box-shadow: 0 0.5rem 1.4rem rgba(199, 91, 38, 0.12);
+}
+
+.quota-visual {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 2px solid #d9c17a;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #fff9e9, #f8f0d8);
+}
+
+.quota-visual-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+  color: var(--navy);
+}
+
+.quota-bar {
+  display: flex;
+  overflow: hidden;
+  min-height: 4.2rem;
+  border: 2px solid rgba(16, 42, 67, 0.2);
+  border-radius: 0.9rem;
+  background: white;
+}
+
+.quota-segment {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem 0.2rem;
+  color: white;
+  font-size: 0.78rem;
+  line-height: 1.15;
+  text-align: center;
+  animation: quota-fill 0.75s ease-out both;
+}
+
+.quota-segment small {
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.segment-0 { background: #167c80; animation-delay: 0.05s; }
+.segment-1 { background: #1f4568; animation-delay: 0.15s; }
+.segment-2 { background: #c75b26; animation-delay: 0.25s; }
+.segment-3 { background: #d6a43a; color: var(--navy); animation-delay: 0.35s; }
+
+.quota-visual-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+  margin-top: 0.65rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.token-transform {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 1rem 0;
+  padding: 0.8rem;
+  border: 2px dashed var(--border);
+  border-radius: 1rem;
+  background: #fbfdff;
+}
+
+.transform-endpoint {
+  padding: 0.35rem 0.55rem;
+  border-radius: 999px;
+  color: white;
+  background: var(--navy);
+  font-size: 0.8rem;
+  font-weight: 900;
+}
+
+.transform-tokens {
+  background: var(--gold);
+  color: var(--navy);
+}
+
+.transform-track {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  min-height: 1rem;
+}
+
+.token-dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--border);
+  transform: translateX(0) scale(0.8);
+}
+
+.token-transform.active {
+  border-color: var(--gold);
+  background: #fff9e9;
+}
+
+.token-transform.active .token-dot {
+  background: var(--gold);
+  animation: token-travel 1.1s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.08s);
+}
+
+.wallet-scene {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin: 1rem 0;
+}
+
+.wallet-card {
+  position: relative;
+  display: grid;
+  gap: 0.25rem;
+  min-height: 6rem;
+  padding: 0.9rem;
+  overflow: hidden;
+  border: 2px solid var(--border);
+  border-radius: 1rem;
+  background: white;
+  color: var(--navy);
+}
+
+.wallet-card span:not(.wallet-token) {
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.wallet-token {
+  position: absolute;
+  right: 0.8rem;
+  bottom: 0.8rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: var(--border);
+  opacity: 0.35;
+}
+
+.wallet-scene.active .wallet-card {
+  border-color: rgba(214, 164, 58, 0.7);
+  background: #fff9e9;
+}
+
+.wallet-token.active {
+  background: var(--gold);
+  box-shadow: 0 0 0 0.35rem rgba(214, 164, 58, 0.2);
+  opacity: 1;
+  animation: wallet-token-enter 0.8s ease-out both;
+  animation-delay: calc(var(--i) * 0.16s);
+}
+
+.ledger-highlight {
+  background: #fff4f4;
+  animation: ledger-flash 1.2s ease-out 2;
+}
+
+.ledger-highlight td {
+  font-weight: 900;
+}
+
+.incident-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  color: white;
+  background: var(--orange);
+  font-size: 0.8rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+@keyframes quota-fill {
+  0% { opacity: 0; transform: scaleY(0.25); }
+  100% { opacity: 1; transform: scaleY(1); }
+}
+
+@keyframes token-travel {
+  0% { transform: translateX(-0.3rem) scale(0.75); opacity: 0.45; }
+  50% { transform: translateX(0.3rem) scale(1.15); opacity: 1; }
+  100% { transform: translateX(0) scale(0.85); opacity: 0.75; }
+}
+
+@keyframes wallet-token-enter {
+  0% { opacity: 0; transform: translateY(-1.4rem) scale(0.65); }
+  60% { opacity: 1; transform: translateY(0.15rem) scale(1.1); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ledger-flash {
+  0%, 100% { background: #fff4f4; }
+  50% { background: #ffe0df; }
 }
 
 .global-controls {
@@ -640,6 +848,19 @@ blockquote {
   .assessment-comparison,
   .ledger-table {
     font-size: 0.92rem;
+  }
+
+  .wallet-scene {
+    grid-template-columns: 1fr;
+  }
+
+  .quota-segment small {
+    display: none;
+  }
+
+  .token-transform {
+    gap: 0.45rem;
+    padding: 0.65rem;
   }
 
   .assessment-comparison th,
