@@ -228,6 +228,160 @@ test('keyboard focus styling exists', async () => {
   assert(css.includes(':focus-visible'), 'missing :focus-visible rule');
 });
 
+async function createMissionHarness(stage) {
+  const stateModule = await import('/src/state.js');
+  const uiModule = await import('/src/ui.js');
+  const fixture = document.createElement('div');
+  document.body.appendChild(fixture);
+  let state = { ...stateModule.createGameState(), stage };
+  let handlers;
+  const dispatch = update => {
+    state = update(state);
+    uiModule.renderApp(state, fixture, handlers);
+  };
+  handlers = uiModule.createHandlers(dispatch);
+  uiModule.renderApp(state, fixture, handlers);
+  return {
+    fixture,
+    handlers,
+    getState: () => state,
+    cleanup: () => fixture.remove()
+  };
+}
+
+function setInput(fixture, name, value) {
+  const input = fixture.querySelector(`[name="${name}"]`);
+  assert(input, `missing input ${name}`);
+  input.value = String(value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+test('cota mission validates allocation and advances after feedback', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+
+  for (const name of ['ana', 'bruno', 'carlos', 'available']) {
+    assert(fixture.querySelector(`[name="${name}"]`), `missing quota field ${name}`);
+  }
+
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  assert(fixture.querySelector('.feedback.success'), 'missing success feedback');
+  fixture.querySelector('button[name="continue-mission"]')?.click();
+  assertEqual(harness.getState().stage, 'mission-tokenizacao', 'cota did not advance');
+  harness.cleanup();
+});
+
+test('cota mission shows textual feedback for wrong allocation', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 500);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  assert(fixture.querySelector('.feedback.error')?.textContent.length > 0, 'missing textual error feedback');
+  harness.cleanup();
+});
+
+test('tokenizacao mission awards completion and validates token purpose', async () => {
+  const harness = await createMissionHarness('mission-tokenizacao');
+  const { fixture } = harness;
+
+  fixture.querySelector('button[name="start-tokenization"]')?.click();
+  assert(fixture.querySelector('.token-animation.active'), 'token animation did not activate');
+  assert(harness.getState().missionProgress.completedCheckpoints.includes('tokenizacao.start-tokenization'), 'tokenization completion missing');
+
+  fixture.querySelector('[data-choice-id="replace-property"]')?.click();
+  assert(fixture.querySelector('.feedback.error'), 'missing incorrect token feedback');
+  fixture.querySelector('[data-choice-id="represent-rights"]')?.click();
+  assert(fixture.querySelector('.feedback.success'), 'missing correct token feedback');
+  fixture.querySelector('button[name="continue-mission"]')?.click();
+  assertEqual(harness.getState().stage, 'mission-carteira', 'tokenizacao did not advance');
+  harness.cleanup();
+});
+
+test('carteira mission blocks over-allocation and accepts correct distribution', async () => {
+  const harness = await createMissionHarness('mission-carteira');
+  const { fixture } = harness;
+
+  for (const name of ['ana', 'bruno', 'carlos']) {
+    assert(fixture.querySelector(`input[type="number"][name="${name}"]`), `missing wallet control ${name}`);
+  }
+
+  setInput(fixture, 'ana', 400);
+  setInput(fixture, 'bruno', 400);
+  setInput(fixture, 'carlos', 400);
+  fixture.querySelector('button[name="submit-wallets"]')?.click();
+  assert(fixture.querySelector('.feedback.error')?.textContent.includes('saldo'), 'missing over-allocation feedback');
+
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  fixture.querySelector('button[name="submit-wallets"]')?.click();
+  assert(fixture.querySelector('.feedback.success'), 'missing wallet success feedback');
+  fixture.querySelector('button[name="continue-mission"]')?.click();
+  assertEqual(harness.getState().stage, 'mission-registro', 'carteira did not advance');
+  harness.cleanup();
+});
+
+test('registro mission displays ledger and validates transfer interpretation', async () => {
+  const harness = await createMissionHarness('mission-registro');
+  const { fixture } = harness;
+
+  fixture.querySelector('button[name="inspect-ledger"]')?.click();
+  const text = fixture.textContent;
+  for (const expected of ['1.000', '+200', '−50', '150']) {
+    assert(text.includes(expected), `missing ledger value ${expected}`);
+  }
+  fixture.querySelector('[data-choice-id="transfer"]')?.click();
+  assert(fixture.querySelector('.feedback.success'), 'missing ledger success feedback');
+  fixture.querySelector('button[name="continue-mission"]')?.click();
+  assertEqual(harness.getState().stage, 'mission-risco', 'registro did not advance');
+  harness.cleanup();
+});
+
+test('risco mission presents three sequential events and advances', async () => {
+  const harness = await createMissionHarness('mission-risco');
+  const { fixture } = harness;
+
+  assertEqual(fixture.querySelectorAll('.risk-event').length, 1, 'initial risk event count');
+  fixture.querySelector('[data-choice-id="communicate"]')?.click();
+  assert(fixture.textContent.includes('Falta de compradores'), 'second risk event missing');
+  fixture.querySelector('[data-choice-id="explain-liquidity"]')?.click();
+  assert(fixture.textContent.includes('Carteira comprometida'), 'third risk event missing');
+  fixture.querySelector('[data-choice-id="secure-credentials"]')?.click();
+  fixture.querySelector('button[name="continue-mission"]')?.click();
+  assertEqual(harness.getState().stage, 'assessment-post', 'risco did not advance');
+  harness.cleanup();
+});
+
+test('teach-back textarea exists and saving advances toward report', async () => {
+  const harness = await createMissionHarness('teach-back');
+  const { fixture } = harness;
+  const textarea = fixture.querySelector('textarea[name="teach-back"]');
+  assert(textarea, 'missing teach-back textarea');
+  textarea.value = 'Porque a venda depende de compradores e o retorno depende da operação.';
+  fixture.querySelector('button[name="save-teach-back"]')?.click();
+  assertEqual(harness.getState().teachBack, textarea.value, 'teach-back not saved');
+  assert(harness.getState().missionProgress.completedCheckpoints.includes('risco.risk-reflection'), 'risk reflection missing');
+  assertEqual(harness.getState().stage, 'report', 'teach-back did not reach report');
+  harness.cleanup();
+});
+
+test('missions do not require pointer drag', async () => {
+  for (const stage of ['mission-cota', 'mission-tokenizacao', 'mission-carteira', 'mission-registro', 'mission-risco']) {
+    const harness = await createMissionHarness(stage);
+    assert(!harness.fixture.querySelector('[draggable="true"]'), `drag required in ${stage}`);
+    harness.cleanup();
+  }
+});
+
 async function runTests() {
   await nextTick();
   const failures = [];

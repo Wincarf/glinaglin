@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Glina Glin — prévia mobile</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main id="app"></main>
+  <script type="module">
+    import { createGameState } from '/src/state.js';
+    import { createHandlers, renderApp } from '/src/ui.js';
+
+    const stage = new URLSearchParams(location.search).get('stage') || 'mission-cota';
+    const root = document.querySelector('#app');
+    let state = { ...createGameState(), stage };
+    let handlers;
+    const dispatch = update => {
+      state = update(state);
+      renderApp(state, root, handlers);
+    };
+    handlers = createHandlers(dispatch);
+    renderApp(state, root, handlers);
+  </script>
+</body>
+</html>

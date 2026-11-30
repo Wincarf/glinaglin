@@ -1,12 +1,16 @@
 import {
   ASSESSMENT_QUESTIONS,
+  MISSION_CONTENT,
   SIMULATION_NOTICE
 } from './content.js';
+import { validateQuotaAllocation, validateWalletDistribution } from './rules.js';
+import { renderMission, renderTeachBack } from './ui-missions.js';
 import {
   advanceStage as advanceStateStage,
   answerAssessment as answerAssessmentState,
   clearStoredState,
   completeAssessment as completeAssessmentState,
+  completeCheckpoint as completeCheckpointState,
   resetGame,
   setParticipantCode as setParticipantCodeState,
   startSession as startSessionState
@@ -150,9 +154,69 @@ export function renderApp(state, root, handlers) {
     renderAssessment(root, state, handlers, 'post');
   } else if (state.stage === 'briefing') {
     renderBriefing(root, handlers);
+  } else if (state.stage.startsWith('mission-')) {
+    renderMission(state, root, handlers);
+  } else if (state.stage === 'teach-back') {
+    renderTeachBack(state, root, handlers);
   } else {
     renderPlaceholder(root, state);
   }
+}
+
+function findChoiceDefinition(missionId, checkpointId) {
+  const mission = MISSION_CONTENT.find(item => item.id === missionId);
+  if (!mission) return null;
+  for (const question of [mission.divisionQuestion, mission.tokenQuestion, mission.ledgerQuestion]) {
+    if (question?.checkpointId === checkpointId) {
+      return {
+        correctOptionId: question.correctOptionId,
+        correctMessage: question.feedbackCorrect,
+        incorrectMessage: question.feedbackIncorrect
+      };
+    }
+  }
+  const event = mission.events?.find(item => item.checkpointId === checkpointId);
+  if (event) {
+    return {
+      correctOptionId: event.correctOptionId,
+      correctMessage: event.feedback,
+      incorrectMessage: 'Essa não é a resposta mais adequada. Reveja o risco e escolha uma conduta transparente e segura.'
+    };
+  }
+  return null;
+}
+
+function withFeedback(state, missionId, type, message) {
+  return {
+    ...state,
+    ui: {
+      ...state.ui,
+      feedback: { missionId, type, message }
+    }
+  };
+}
+
+function clearFeedback(state) {
+  return {
+    ...state,
+    ui: {
+      ...state.ui,
+      feedback: null
+    }
+  };
+}
+
+function completeWithFeedback(state, missionId, checkpointId, outcome, answerSnapshot, messages) {
+  const key = `${missionId}.${checkpointId}`;
+  const firstAttempt = !state.attempts[key];
+  const next = completeCheckpointState(
+    state,
+    missionId,
+    checkpointId,
+    { ...outcome, firstAttempt },
+    answerSnapshot
+  );
+  return withFeedback(next, missionId, outcome.correct ? 'success' : 'error', outcome.correct ? messages.correct : messages.incorrect);
 }
 
 export function createHandlers(dispatch) {
@@ -170,7 +234,115 @@ export function createHandlers(dispatch) {
       dispatch(state => completeAssessmentState(state, phase));
     },
     advanceStage() {
-      dispatch(state => advanceStateStage(state));
+      dispatch(state => clearFeedback(advanceStateStage(state)));
+    },
+    submitChoice(missionId, checkpointId, choiceId) {
+      dispatch(state => {
+        const definition = findChoiceDefinition(missionId, checkpointId);
+        const correct = definition?.correctOptionId === choiceId;
+        return completeWithFeedback(
+          state,
+          missionId,
+          checkpointId,
+          { correct },
+          { choiceId },
+          {
+            correct: definition?.correctMessage || 'Resposta correta.',
+            incorrect: definition?.incorrectMessage || 'Resposta incorreta. Tente novamente.'
+          }
+        );
+      });
+    },
+    submitQuotaAllocation(values) {
+      dispatch(state => {
+        const validation = validateQuotaAllocation(values);
+        const incorrect = Object.values(validation.errors).join(' ') || 'Confira as quantidades informadas.';
+        return completeWithFeedback(
+          state,
+          'cota',
+          'quota-allocation',
+          { correct: validation.valid },
+          { values },
+          {
+            correct: 'Excelente! Você dividiu o investimento em 1.000 cotas e distribuiu as participações corretamente.',
+            incorrect
+          }
+        );
+      });
+    },
+    submitWalletDistribution(values) {
+      dispatch(state => {
+        const validation = validateWalletDistribution(values);
+        const numeric = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Number(value)]));
+        const checkpoints = [
+          ['wallet-ana', numeric.ana === 100],
+          ['wallet-bruno', numeric.bruno === 200],
+          ['wallet-carlos', numeric.carlos === 300],
+          ['wallet-total', numeric.ana + numeric.bruno + numeric.carlos === 600]
+        ];
+        let next = state;
+        for (const [checkpointId, correct] of checkpoints) {
+          const key = `carteira.${checkpointId}`;
+          next = completeCheckpointState(
+            next,
+            'carteira',
+            checkpointId,
+            { correct, firstAttempt: !next.attempts[key] },
+            { values }
+          );
+        }
+        const incorrect = Object.values(validation.errors).join(' ') || 'Confira as quantidades informadas.';
+        return withFeedback(
+          next,
+          'carteira',
+          validation.valid ? 'success' : 'error',
+          validation.valid ? 'Muito bem! Cada investidor recebeu a quantidade correspondente à sua participação na simulação.' : incorrect
+        );
+      });
+    },
+    inspectLedger() {
+      dispatch(state => completeWithFeedback(
+        state,
+        'registro',
+        'inspect-ledger',
+        { correct: true, completionOnly: true },
+        { inspected: true },
+        { correct: 'Registro consultado. Compare as movimentações com o saldo atual de Bruno.', incorrect: '' }
+      ));
+    },
+    startTokenization() {
+      dispatch(state => completeWithFeedback(
+        state,
+        'tokenizacao',
+        'start-tokenization',
+        { correct: true, completionOnly: true },
+        { tokenized: true },
+        { correct: 'Simulação concluída: 1.000 cotas foram representadas por 1.000 tokens.', incorrect: '' }
+      ));
+    },
+    saveTeachBack(text) {
+      dispatch(state => {
+        const trimmed = String(text || '').trim();
+        if (!trimmed) {
+          return withFeedback(state, 'risco', 'error', 'Escreva pelo menos uma frase curta antes de concluir.');
+        }
+        const key = 'risco.risk-reflection';
+        let next = {
+          ...state,
+          teachBack: trimmed
+        };
+        next = completeCheckpointState(
+          next,
+          'risco',
+          'risk-reflection',
+          { correct: true, firstAttempt: !next.attempts[key], completionOnly: true },
+          { text: trimmed }
+        );
+        next.stage = 'report';
+        next.completedAt = next.completedAt || new Date().toISOString();
+        next.updatedAt = new Date().toISOString();
+        return clearFeedback(next);
+      });
     },
     restart() {
       clearStoredState();

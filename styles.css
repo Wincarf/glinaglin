@@ -257,6 +257,153 @@ blockquote {
   font-weight: 800;
 }
 
+.mission-topline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.task-card {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 2px solid var(--border);
+  border-radius: 1rem;
+  background: #fbfdff;
+}
+
+.quota-grid,
+.number-grid {
+  display: grid;
+  gap: 0.8rem;
+  margin: 1rem 0;
+}
+
+.quota-card {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1rem;
+  border: 2px solid #d9c17a;
+  border-radius: 1rem;
+  background: #fff9e9;
+}
+
+.number-field {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 800;
+}
+
+.number-field input {
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 2px solid var(--border);
+  border-radius: 0.8rem;
+}
+
+.number-field input:disabled {
+  color: #687785;
+  background: #e7edf2;
+}
+
+.token-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border-radius: 1rem;
+  color: var(--navy);
+  background: #e4eef5;
+  font-weight: 900;
+}
+
+.token-panel.active {
+  color: var(--green);
+  background: #effaf3;
+}
+
+.token-arrow {
+  font-size: 1.6rem;
+}
+
+.token-animation {
+  display: flex;
+  gap: 0.4rem;
+  min-height: 1.4rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.token-animation i {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.token-animation.active i {
+  background: var(--gold);
+  animation: token-pulse 1.2s infinite;
+}
+
+.token-animation.active i:nth-child(2) { animation-delay: 0.1s; }
+.token-animation.active i:nth-child(3) { animation-delay: 0.2s; }
+.token-animation.active i:nth-child(4) { animation-delay: 0.3s; }
+.token-animation.active i:nth-child(5) { animation-delay: 0.4s; }
+
+@keyframes token-pulse {
+  50% { transform: translateY(-0.35rem); }
+}
+
+.ledger-table {
+  width: 100%;
+  margin: 1rem 0;
+  border-collapse: collapse;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: white;
+}
+
+.ledger-table caption {
+  padding: 0.7rem;
+  color: var(--navy);
+  font-weight: 900;
+  text-align: left;
+}
+
+.ledger-table th,
+.ledger-table td {
+  padding: 0.8rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.ledger-table th {
+  color: white;
+  background: var(--navy);
+}
+
+.risk-event {
+  border-color: var(--orange);
+}
+
+@media (min-width: 700px) {
+  .quota-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .number-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 @media (min-width: 760px) {
   #app {
     padding: 2rem;
