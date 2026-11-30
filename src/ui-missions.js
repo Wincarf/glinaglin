@@ -23,7 +23,7 @@ function feedbackFor(state, missionId = null) {
   if (!feedback || (missionId && feedback.missionId !== missionId)) return '';
   const success = feedback.type === 'success';
   const icon = success ? '✓' : '!';
-  const points = success && feedback.pointsAwarded > 0
+  const points = feedback.pointsAwarded > 0
     ? `<span class="point-float" aria-label="${feedback.pointsAwarded} pontos">+${feedback.pointsAwarded}</span>`
     : '';
   return `<div class="feedback ${escapeHtml(feedback.type)}" aria-live="polite"><span class="feedback-icon" aria-hidden="true">${icon}</span><span class="feedback-text">${escapeHtml(feedback.message)}</span>${points}</div>`;
@@ -52,13 +52,15 @@ function resolveLinaPose(mission, state) {
 }
 
 function operationStrip(state) {
+  const walletsDistributed = ['wallet-ana', 'wallet-bruno', 'wallet-carlos', 'wallet-total']
+    .every(checkpointId => isComplete(state, 'carteira', checkpointId));
   const steps = [
     { label: 'Cotas criadas', active: isComplete(state, 'cota', 'quota-allocation') },
     { label: 'Tokens emitidos', active: isComplete(state, 'tokenizacao', 'start-tokenization') },
-    { label: 'Carteiras distribuídas', active: isComplete(state, 'carteira', 'wallet-total') },
+    { label: 'Carteiras distribuídas', active: walletsDistributed },
     { label: 'Operação monitorada', active: isComplete(state, 'registro', 'ledger-transfer') || isComplete(state, 'risco', 'risk-security') }
   ];
-  return `<div class="operation-strip" aria-label="Progresso visual da operação">${steps.map(step => `<span class="operation-step ${step.active ? 'active' : ''}"><span class="operation-step-icon" aria-hidden="true">${step.active ? '✓' : '○'}</span>${escapeHtml(step.label)}</span>`).join('')}</div>`;
+  return `<div class="operation-strip" aria-label="Progresso visual da operação">${steps.map(step => `<span class="operation-step ${step.active ? 'active' : ''}"><span class="operation-step-icon" aria-hidden="true">${step.active ? '✓' : '○'}</span><span class="operation-step-status visually-hidden">${step.active ? 'concluída' : 'pendente'}</span> ${escapeHtml(step.label)}</span>`).join('')}</div>`;
 }
 
 function missionShell(mission, state, body) {

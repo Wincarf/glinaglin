@@ -164,8 +164,29 @@ function appendGlobalControls(root, handlers) {
   }
 }
 
+function captureEditableValues(root) {
+  return [...root.querySelectorAll('input, textarea')]
+    .map(control => ({
+      key: control.name || control.id,
+      type: control.type || control.tagName.toLowerCase(),
+      value: control.value
+    }))
+    .filter(control => control.key);
+}
+
+function restoreEditableValues(root, snapshot) {
+  const controls = [...root.querySelectorAll('input, textarea')];
+  for (const saved of snapshot) {
+    const control = controls.find(item => (item.name || item.id) === saved.key && (item.type || item.tagName.toLowerCase()) === saved.type);
+    if (control) control.value = saved.value;
+  }
+}
+
 export function renderApp(state, root, handlers) {
   if (!root) return;
+
+  const previousStage = root.dataset.renderStage;
+  const editableValues = captureEditableValues(root);
 
   if (state.stage === 'welcome') {
     renderWelcome(root, handlers);
@@ -187,7 +208,11 @@ export function renderApp(state, root, handlers) {
     renderPlaceholder(root, state);
   }
 
+  if (previousStage === state.stage) {
+    restoreEditableValues(root, editableValues);
+  }
   appendGlobalControls(root, handlers);
+  root.dataset.renderStage = state.stage;
 }
 
 function findChoiceDefinition(missionId, checkpointId) {

@@ -301,6 +301,60 @@ function setInput(fixture, name, value) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+test('sound toggle preserves unsubmitted numeric input values', async () => {
+  const harness = await createMissionHarness('mission-carteira');
+  const { fixture } = harness;
+  setInput(fixture, 'ana', 111);
+  setInput(fixture, 'bruno', 222);
+  fixture.querySelector('.sound-toggle')?.click();
+  await nextTick();
+  assertEqual(fixture.querySelector('[name="ana"]')?.value, '111', 'sound toggle cleared Ana input');
+  assertEqual(fixture.querySelector('[name="bruno"]')?.value, '222', 'sound toggle cleared Bruno input');
+  harness.cleanup();
+});
+
+test('carteira operation step stays pending when only the total is correct', async () => {
+  const harness = await createMissionHarness('mission-carteira');
+  const { fixture } = harness;
+  setInput(fixture, 'ana', 150);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 250);
+  fixture.querySelector('button[name="submit-wallets"]')?.click();
+  const walletStep = [...fixture.querySelectorAll('.operation-step')].find(step => step.textContent.includes('Carteiras'));
+  assert(walletStep, 'missing wallet operation step');
+  assert(!walletStep.classList.contains('active'), 'wallet step activated without correct investor distribution');
+  harness.cleanup();
+});
+
+test('partially correct wallet error still shows awarded points', async () => {
+  const harness = await createMissionHarness('mission-carteira');
+  const { fixture } = harness;
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 250);
+  fixture.querySelector('button[name="submit-wallets"]')?.click();
+  const points = fixture.querySelector('.feedback.error .point-float');
+  assert(points, 'missing floating points for partially correct wallet error');
+  assert(points.textContent.includes('+100'), 'partially correct wallet error did not show +100');
+  harness.cleanup();
+});
+
+test('operation strip exposes completed and pending states to assistive technology', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  const active = fixture.querySelector('.operation-step.active .operation-step-status');
+  const pending = [...fixture.querySelectorAll('.operation-step:not(.active) .operation-step-status')][0];
+  assert(active?.textContent.toLowerCase().includes('conclu'), 'active operation step lacks accessible completed state');
+  assert(pending?.textContent.toLowerCase().includes('pendente'), 'pending operation step lacks accessible pending state');
+  harness.cleanup();
+});
+
 test('cota mission validates allocation and advances after feedback', async () => {
   const harness = await createMissionHarness('mission-cota');
   const { fixture } = harness;
