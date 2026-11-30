@@ -29,6 +29,7 @@ body {
   color: var(--ink);
   background: var(--background);
   line-height: 1.55;
+  overflow-wrap: break-word;
 }
 
 button,
@@ -219,12 +220,18 @@ h2 {
 
 .participant-form input,
 .text-input,
+input[type="number"],
 textarea {
   width: 100%;
   padding: 0.85rem 1rem;
   border: 2px solid var(--border);
   border-radius: 0.85rem;
   background: white;
+  font-size: 1rem;
+}
+
+input[type="number"] {
+  max-width: 100%;
 }
 
 blockquote {
@@ -470,6 +477,25 @@ blockquote {
 
 .risk-event {
   border-color: var(--orange);
+}
+
+@media (max-width: 480px) {
+  .assessment-comparison,
+  .ledger-table {
+    font-size: 0.92rem;
+  }
+
+  .assessment-comparison th,
+  .assessment-comparison td,
+  .ledger-table th,
+  .ledger-table td {
+    padding: 0.5rem;
+  }
+
+  .report-actions .primary,
+  .report-actions .secondary {
+    width: 100%;
+  }
 }
 
 @media (min-width: 700px) {
