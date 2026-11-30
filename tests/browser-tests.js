@@ -382,6 +382,23 @@ test('Lina celebrates correct mission feedback and warns on errors', async () =>
   errorHarness.cleanup();
 });
 
+test('Lina keeps error pose when a completed mission receives a new wrong answer', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  assert(fixture.querySelector('img.lina')?.src.includes('lina-comemorando.png'), 'Lina did not celebrate mission completion');
+
+  fixture.querySelector('[data-choice-id="100"]')?.click();
+  assert(fixture.querySelector('img.lina')?.src.includes('lina-alerta.png'), 'Lina did not return to alert pose after a new error');
+  harness.cleanup();
+});
+
 test('mission screens show operation progress with active completed stages', async () => {
   const harness = await createMissionHarness('mission-cota');
   const { fixture } = harness;

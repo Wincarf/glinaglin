@@ -41,11 +41,11 @@ function linaImage(pose, alt) {
 
 function resolveLinaPose(mission, state) {
   const feedback = state.ui?.feedback?.missionId === mission.id ? state.ui.feedback : null;
-  if (feedback?.type === 'success' || state.missionProgress.completedMissions.includes(mission.id)) {
-    return { pose: 'lina-comemorando.png', alt: `Lina comemorando a missão ${mission.title}` };
-  }
   if (feedback?.type === 'error') {
     return { pose: 'lina-alerta.png', alt: `Lina alertando sobre a missão ${mission.title}` };
+  }
+  if (feedback?.type === 'success' || state.missionProgress.completedMissions.includes(mission.id)) {
+    return { pose: 'lina-comemorando.png', alt: `Lina comemorando a missão ${mission.title}` };
   }
   return { pose: mission.linaPose, alt: `Lina orientando a missão ${mission.title}` };
 }
@@ -302,7 +302,7 @@ function renderRisco(state, container, handlers, mission) {
   const allEventsComplete = !currentEvent;
   const body = currentEvent ? `
     <section class="risk-event task-card">
-      <div class="incident-badge"><span aria-hidden="true">⚠</span> Incidente da operação</div>
+      <div class="incident-badge"><span aria-hidden="true">!</span> Incidente da operação</div>
       <p class="eyebrow">Evento ${mission.events.indexOf(currentEvent) + 1} de ${mission.events.length}</p>
       <h2>${escapeHtml(currentEvent.title)}</h2>
       <p>${escapeHtml(currentEvent.description)}</p>
