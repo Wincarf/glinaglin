@@ -17,7 +17,8 @@ import {
   completeCheckpoint as completeCheckpointState,
   resetGame,
   setParticipantCode as setParticipantCodeState,
-  startSession as startSessionState
+  startSession as startSessionState,
+  STAGES
 } from './state.js';
 
 function escapeHtml(value) {
@@ -46,15 +47,22 @@ function shell(content, pose = 'lina-explicando.png', alt = 'Lina orientando a p
   `;
 }
 
-function renderWelcome(root, handlers) {
+function renderWelcome(root, state, handlers) {
+  const resumeButton = state.resumeStage
+    ? '<button class="secondary" type="button" name="continue-saved-game">Continuar partida</button>'
+    : '';
   root.innerHTML = shell(`
     <p class="eyebrow">Simulação educativa fictícia</p>
     <h1>Glina Glin</h1>
     <p class="lead">Aprenda cota, tokenização, carteira, registro e risco organizando uma operação fictícia de investimento imobiliário.</p>
     <p class="notice">${SIMULATION_NOTICE}</p>
-    <button class="primary" type="button" name="start">Começar</button>
+    <div class="welcome-actions">
+      ${resumeButton}
+      <button class="primary" type="button" name="start">${state.resumeStage ? 'Nova partida' : 'Começar'}</button>
+    </div>
   `, 'lina-ola.png', 'Lina acenando');
-  root.querySelector('button[name="start"]')?.addEventListener('click', () => handlers.startSession?.());
+  root.querySelector('button[name="start"]')?.addEventListener('click', () => handlers.startNewGame?.());
+  root.querySelector('button[name="continue-saved-game"]')?.addEventListener('click', () => handlers.continueSavedGame?.());
 }
 
 function renderParticipantCode(root, state, handlers) {
@@ -145,13 +153,70 @@ function renderPlaceholder(root, state) {
   `, 'lina-bracos-cruzados.png', 'Lina confiante');
 }
 
-function appendGlobalControls(root, handlers) {
+const STAGE_PROGRESS_LABELS = {
+  welcome: 'início',
+  'participant-code': 'código do participante',
+  'assessment-pre': 'diagnóstico inicial',
+  briefing: 'apresentação da operação',
+  'mission-cota': 'missão de cota',
+  'mission-tokenizacao': 'missão de tokenização',
+  'mission-carteira': 'missão de carteira',
+  'mission-registro': 'missão de registro',
+  'mission-risco': 'missão de risco',
+  'assessment-post': 'diagnóstico final',
+  'teach-back': 'reflexão final',
+  report: 'relatório final'
+};
+
+function journeyProgressMarkup(state) {
+  const stageIndex = Math.max(0, STAGES.indexOf(state.stage));
+  const percent = Math.round((stageIndex / (STAGES.length - 1)) * 100);
+  const label = STAGE_PROGRESS_LABELS[state.stage] || 'etapa atual';
+  return `
+    <div class="journey-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-valuetext="${percent}% concluído, ${escapeHtml(label)}">
+      <div class="journey-progress-copy">
+        <span>Progresso da jornada</span>
+        <strong>${percent}%</strong>
+      </div>
+      <div class="journey-progress-track" aria-hidden="true"><span style="width: ${percent}%"></span></div>
+      <span class="journey-progress-stage">${escapeHtml(label)}</span>
+    </div>
+  `;
+}
+
+function appendJourneyProgress(root, state) {
+  root.insertAdjacentHTML('afterbegin', journeyProgressMarkup(state));
+}
+
+function appendGlobalControls(root, state, handlers) {
   const enabled = isSoundEnabled();
   const wrapper = document.createElement('div');
   wrapper.className = 'global-controls';
-  wrapper.innerHTML = `<button class="sound-toggle" type="button" aria-pressed="${enabled}" aria-label="${enabled ? 'Desligar som' : 'Ligar som'}">${enabled ? 'Som ligado' : 'Som desligado'}</button>`;
+  const homeButton = state.stage !== 'welcome'
+    ? '<button class="home-button" type="button" name="open-home-confirmation">Tela inicial</button>'
+    : '';
+  const confirmation = state.ui?.homeConfirmation
+    ? `<div class="home-confirmation" role="dialog" aria-label="Confirmar retorno à tela inicial">
+        <strong>Voltar à tela inicial?</strong>
+        <p>Seu progresso ficará salvo e você poderá continuar depois.</p>
+        <div class="home-confirmation-actions">
+          <button class="secondary" type="button" name="cancel-home">Continuar jogando</button>
+          <button class="primary" type="button" name="confirm-home">Voltar ao início</button>
+        </div>
+      </div>`
+    : '';
+  wrapper.innerHTML = `
+    <div class="control-buttons">
+      ${homeButton}
+      <button class="sound-toggle" type="button" aria-pressed="${enabled}" aria-label="${enabled ? 'Desligar som' : 'Ligar som'}">${enabled ? 'Som ligado' : 'Som desligado'}</button>
+    </div>
+    ${confirmation}
+  `;
   root.appendChild(wrapper);
   wrapper.querySelector('.sound-toggle')?.addEventListener('click', () => handlers.toggleSound?.());
+  wrapper.querySelector('button[name="open-home-confirmation"]')?.addEventListener('click', () => handlers.requestHomeConfirmation?.());
+  wrapper.querySelector('button[name="cancel-home"]')?.addEventListener('click', () => handlers.cancelHomeConfirmation?.());
+  wrapper.querySelector('button[name="confirm-home"]')?.addEventListener('click', () => handlers.confirmHome?.());
 
   if (!root.dataset.clickSoundBound) {
     root.addEventListener('click', event => {
@@ -192,7 +257,7 @@ export function renderApp(state, root, handlers) {
   const editableValues = captureEditableValues(root);
 
   if (state.stage === 'welcome') {
-    renderWelcome(root, handlers);
+    renderWelcome(root, state, handlers);
   } else if (state.stage === 'participant-code') {
     renderParticipantCode(root, state, handlers);
   } else if (state.stage === 'assessment-pre') {
@@ -214,7 +279,8 @@ export function renderApp(state, root, handlers) {
   if (previousStage === state.stage) {
     restoreEditableValues(root, editableValues);
   }
-  appendGlobalControls(root, handlers);
+  appendJourneyProgress(root, state);
+  appendGlobalControls(root, state, handlers);
   root.dataset.renderStage = state.stage;
 }
 
@@ -286,6 +352,58 @@ export function createHandlers(dispatch, getState = () => null) {
   return {
     startSession() {
       dispatch(state => startSessionState(state, new Date().toISOString()));
+    },
+    startNewGame() {
+      clearStoredState();
+      dispatch(() => startSessionState(resetGame(), new Date().toISOString()));
+    },
+    continueSavedGame() {
+      dispatch(state => {
+        if (!state.resumeStage) {
+          return startSessionState(resetGame(), new Date().toISOString());
+        }
+        return {
+          ...state,
+          stage: state.resumeStage,
+          resumeStage: null,
+          updatedAt: new Date().toISOString(),
+          ui: {
+            ...state.ui,
+            feedback: null,
+            homeConfirmation: false
+          }
+        };
+      });
+    },
+    requestHomeConfirmation() {
+      dispatch(state => ({
+        ...state,
+        ui: {
+          ...state.ui,
+          homeConfirmation: true
+        }
+      }));
+    },
+    cancelHomeConfirmation() {
+      dispatch(state => ({
+        ...state,
+        ui: {
+          ...state.ui,
+          homeConfirmation: false
+        }
+      }));
+    },
+    confirmHome() {
+      dispatch(state => ({
+        ...state,
+        stage: 'welcome',
+        resumeStage: state.stage === 'welcome' ? state.resumeStage : state.stage,
+        updatedAt: new Date().toISOString(),
+        ui: {
+          ...state.ui,
+          homeConfirmation: false
+        }
+      }));
     },
     toggleSound() {
       const enabled = toggleSoundPreference();

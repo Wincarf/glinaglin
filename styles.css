@@ -846,6 +846,81 @@ blockquote {
   right: 0.8rem;
 }
 
+.control-buttons {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.journey-progress {
+  width: min(100%, 68rem);
+  margin: 3.4rem auto 1rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0.35rem 1.1rem rgba(16, 42, 67, 0.09);
+}
+
+.journey-progress-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--navy);
+}
+
+.journey-progress-track {
+  height: 0.65rem;
+  margin-top: 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #dbe7f0;
+}
+
+.journey-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--teal), var(--gold));
+  transition: width 300ms ease;
+}
+
+.journey-progress-stage {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.home-confirmation {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: min(20rem, calc(100vw - 1.6rem));
+  padding: 1rem;
+  border: 2px solid var(--navy);
+  border-radius: 1rem;
+  background: white;
+  box-shadow: 0 0.8rem 2rem rgba(16, 42, 67, 0.2);
+}
+
+.home-confirmation p {
+  margin: 0.35rem 0 0.8rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.home-confirmation-actions,
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.home-button,
 .sound-toggle {
   min-height: 44px;
   padding: 0.55rem 0.85rem;

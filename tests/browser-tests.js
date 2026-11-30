@@ -356,6 +356,45 @@ test('operation strip exposes completed and pending states to assistive technolo
   harness.cleanup();
 });
 
+test('journey progress bar reflects current stage and final completion', async () => {
+  const missionHarness = await createMissionHarness('mission-cota');
+  const progress = missionHarness.fixture.querySelector('.journey-progress[role="progressbar"]');
+  assert(progress, 'missing journey progress bar');
+  assertEqual(progress.getAttribute('aria-valuemin'), '0', 'journey progress minimum');
+  assertEqual(progress.getAttribute('aria-valuemax'), '100', 'journey progress maximum');
+  assertEqual(progress.getAttribute('aria-valuenow'), '36', 'mission-cota journey progress');
+  assert(progress.textContent.includes('Progresso da jornada'), 'journey progress missing label');
+  missionHarness.cleanup();
+
+  const reportHarness = await createMissionHarness('report');
+  const finalProgress = reportHarness.fixture.querySelector('.journey-progress[role="progressbar"]');
+  assertEqual(finalProgress?.getAttribute('aria-valuenow'), '100', 'report journey progress');
+  reportHarness.cleanup();
+});
+
+test('home control asks confirmation and preserves the resume point', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  const homeButton = fixture.querySelector('button[name="open-home-confirmation"]');
+  assert(homeButton, 'missing home control');
+  homeButton.click();
+  assert(fixture.querySelector('.home-confirmation'), 'missing home confirmation');
+  fixture.querySelector('button[name="cancel-home"]')?.click();
+  assert(!fixture.querySelector('.home-confirmation'), 'home confirmation did not close');
+  assertEqual(harness.getState().stage, 'mission-cota', 'cancel changed the current stage');
+
+  fixture.querySelector('button[name="open-home-confirmation"]')?.click();
+  fixture.querySelector('button[name="confirm-home"]')?.click();
+  assertEqual(harness.getState().stage, 'welcome', 'confirm did not return to welcome');
+  assertEqual(harness.getState().resumeStage, 'mission-cota', 'resume point was not preserved');
+  const resumeButton = fixture.querySelector('button[name="continue-saved-game"]');
+  assert(resumeButton, 'missing continue saved game control');
+  resumeButton.click();
+  assertEqual(harness.getState().stage, 'mission-cota', 'continue did not restore mission stage');
+  assert(!harness.getState().resumeStage, 'resume point was not cleared');
+  harness.cleanup();
+});
+
 test('cota mission validates allocation and advances after feedback', async () => {
   const harness = await createMissionHarness('mission-cota');
   const { fixture } = harness;
