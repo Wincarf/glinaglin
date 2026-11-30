@@ -32,7 +32,8 @@ function feedbackFor(state, missionId = null) {
 function missionRecap(mission, state, ready = false) {
   const complete = ready || state.missionProgress.completedMissions.includes(mission.id);
   if (!complete) return '';
-  return `<section class="mission-recap celebration-pop" aria-live="polite"><strong>Você aprendeu:</strong> ${escapeHtml(mission.learning)}</section>`;
+  const particles = Array.from({ length: 6 }, (_, index) => `<i style="--i:${index}"></i>`).join('');
+  return `<section class="mission-recap celebration-pop" aria-live="polite"><span class="celebration-burst" aria-hidden="true">${particles}</span><strong>Você aprendeu:</strong> ${escapeHtml(mission.learning)}</section>`;
 }
 
 function linaImage(pose, alt) {

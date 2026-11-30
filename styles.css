@@ -902,7 +902,9 @@ blockquote {
 }
 
 .mission-recap {
+  position: relative;
   margin: 1rem 0;
+  overflow: hidden;
   padding: 1rem;
   border: 2px solid rgba(32, 122, 77, 0.45);
   border-radius: 1rem;
@@ -914,6 +916,35 @@ blockquote {
 
 .celebration-pop {
   animation: celebration-pop 0.55s ease-out both;
+}
+
+.celebration-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.celebration-burst i {
+  position: absolute;
+  top: 0.5rem;
+  left: calc(8% + var(--i) * 15%);
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--gold);
+  opacity: 0;
+  animation: celebration-particle 0.95s ease-out both;
+  animation-delay: calc(var(--i) * 0.05s);
+}
+
+.celebration-burst i:nth-child(2n) {
+  background: var(--teal);
+}
+
+@keyframes celebration-particle {
+  0% { opacity: 0; transform: translateY(0.3rem) scale(0.4); }
+  35% { opacity: 1; transform: translateY(-0.2rem) scale(1); }
+  100% { opacity: 0; transform: translateY(-0.9rem) scale(0.65); }
 }
 
 .primary,

@@ -361,6 +361,8 @@ test('completed mission shows a learning recap', async () => {
   const recap = fixture.querySelector('.mission-recap');
   assert(recap, 'missing mission recap');
   assert(recap.textContent.includes('Você aprendeu:'), 'mission recap missing learning label');
+  assert(recap.querySelector('.celebration-burst'), 'missing mission completion celebration');
+  assert(recap.querySelectorAll('.celebration-burst i').length >= 5, 'missing celebration particles');
   harness.cleanup();
 });
 
