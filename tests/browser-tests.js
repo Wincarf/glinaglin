@@ -400,6 +400,29 @@ test('home control asks confirmation and preserves the resume point', async () =
   harness.cleanup();
 });
 
+test('validated quota values replace paused drafts after reload', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 111);
+  fixture.querySelector('button[name="open-home-confirmation"]')?.click();
+  fixture.querySelector('button[name="confirm-home"]')?.click();
+  fixture.querySelector('button[name="continue-saved-game"]')?.click();
+
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  assert(fixture.querySelector('.feedback.success'), 'corrected quota allocation was not accepted');
+
+  const reloaded = await createMissionHarness('mission-cota', () => harness.getState());
+  assertEqual(reloaded.fixture.querySelector('[name="ana"]')?.value, '100', 'stale paused draft overrode validated Ana quota');
+  assertEqual(reloaded.fixture.querySelector('[name="bruno"]')?.value, '200', 'stale paused draft overrode validated Bruno quota');
+  reloaded.cleanup();
+  harness.cleanup();
+});
+
 test('cota mission validates allocation and advances after feedback', async () => {
   const harness = await createMissionHarness('mission-cota');
   const { fixture } = harness;

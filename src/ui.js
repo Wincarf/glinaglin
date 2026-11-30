@@ -250,6 +250,24 @@ function restoreEditableValues(root, snapshot) {
   }
 }
 
+function draftValuesFromObject(values) {
+  return Object.entries(values).map(([key, value]) => ({
+    key,
+    type: 'number',
+    value: String(value ?? '')
+  }));
+}
+
+function withResumeDraft(state, stage, values) {
+  return {
+    ...state,
+    resumeDrafts: {
+      ...(state.resumeDrafts || {}),
+      [stage]: draftValuesFromObject(values)
+    }
+  };
+}
+
 export function renderApp(state, root, handlers) {
   if (!root) return;
 
@@ -459,7 +477,7 @@ export function createHandlers(dispatch, getState = () => null) {
         const validation = validateQuotaAllocation(values);
         valid = validation.valid;
         const incorrect = Object.values(validation.errors).join(' ') || 'Confira as quantidades informadas.';
-        return completeWithFeedback(
+        const completed = completeWithFeedback(
           state,
           'cota',
           'quota-allocation',
@@ -470,6 +488,7 @@ export function createHandlers(dispatch, getState = () => null) {
             incorrect
           }
         );
+        return withResumeDraft(completed, 'mission-cota', values);
       });
       playSound(valid ? 'success' : 'error');
     },
@@ -498,13 +517,13 @@ export function createHandlers(dispatch, getState = () => null) {
           );
         }
         const incorrect = Object.values(validation.errors).join(' ') || 'Confira as quantidades informadas.';
-        return withFeedback(
+        return withResumeDraft(withFeedback(
           next,
           'carteira',
           validation.valid ? 'success' : 'error',
           validation.valid ? 'Muito bem! Cada investidor recebeu a quantidade correspondente à sua participação na simulação.' : incorrect,
           { pointsAwarded: getTotalScore(next.scorecard) - scoreBefore }
-        );
+        ), 'mission-carteira', values);
       });
       playSound(valid ? 'wallet' : 'error');
     },
