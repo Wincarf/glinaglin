@@ -42,6 +42,19 @@ export function renderReport(state, container, handlers) {
     </section>
   `).join('');
 
+  const achievementBadges = MISSION_CONTENT.map(mission => {
+    const score = summary.scoreByMission[mission.id] || 0;
+    const earned = score >= 150;
+    return `
+      <div class="achievement-badge ${earned ? 'earned' : 'pending'}">
+        <span class="achievement-icon" aria-hidden="true">${earned ? '★' : '○'}</span>
+        <strong>${escapeHtml(mission.concept)}</strong>
+        <span>${score}/200 pontos</span>
+        <small>${earned ? 'Conceito consolidado' : 'Conceito para revisar'}</small>
+      </div>
+    `;
+  }).join('');
+
   container.innerHTML = `
     <section class="game-shell report-shell">
       <div class="hero-panel">
@@ -50,12 +63,20 @@ export function renderReport(state, container, handlers) {
       <div class="content-panel">
         <p class="eyebrow">Relatório final</p>
         <h1>${strongResult ? 'Operação concluída!' : 'Operação concluída — continue praticando'}</h1>
-        <div class="total-score" aria-label="Pontuação total">
-          <strong>${summary.totalScore}</strong>
-          <span>/ 1.000 pontos</span>
-        </div>
-        <p class="classification">${escapeHtml(summary.classification)}</p>
+        <section class="certificate-panel" aria-label="Painel de conquistas da simulação">
+          <p class="certificate-kicker">Painel de conquistas da simulação</p>
+          <div class="total-score" aria-label="Pontuação total">
+            <strong>${summary.totalScore}</strong>
+            <span>/ 1.000 pontos</span>
+          </div>
+          <p class="classification">${escapeHtml(summary.classification)}</p>
+          <p class="certificate-note">Registro educativo fictício da experiência Glina Glin; não representa certificação profissional nem recomendação de investimento.</p>
+        </section>
         <p class="lead">Você estruturou a operação do Edifício Aurora, criou representações digitais, distribuiu ativos, investigou transações e enfrentou riscos.</p>
+
+        <section class="achievement-grid" aria-label="Conquistas por conceito">
+          ${achievementBadges}
+        </section>
 
         <section class="task-card">
           <h2>Desempenho por missão</h2>

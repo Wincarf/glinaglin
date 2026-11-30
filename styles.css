@@ -335,6 +335,104 @@ blockquote {
   margin: 0;
 }
 
+.certificate-panel {
+  position: relative;
+  margin: 1.2rem 0;
+  padding: clamp(1rem, 4vw, 1.6rem);
+  overflow: hidden;
+  border: 3px solid rgba(214, 164, 58, 0.75);
+  border-radius: 1.2rem;
+  background:
+    radial-gradient(circle at top right, rgba(214, 164, 58, 0.28), transparent 38%),
+    linear-gradient(135deg, #fff9e9, #ffffff 60%);
+  box-shadow: 0 0.8rem 2rem rgba(16, 42, 67, 0.12);
+}
+
+.certificate-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0.45rem;
+  border: 1px solid rgba(214, 164, 58, 0.45);
+  border-radius: 0.85rem;
+  pointer-events: none;
+}
+
+.certificate-kicker {
+  margin: 0;
+  color: var(--teal);
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.certificate-note {
+  max-width: 58ch;
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.achievement-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.7rem;
+  margin: 1rem 0 1.25rem;
+}
+
+.achievement-badge {
+  display: grid;
+  gap: 0.2rem;
+  justify-items: center;
+  padding: 0.9rem 0.65rem;
+  border: 2px solid var(--border);
+  border-radius: 1rem;
+  background: white;
+  text-align: center;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.achievement-badge:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0.45rem 1rem rgba(16, 42, 67, 0.12);
+}
+
+.achievement-badge.earned {
+  border-color: rgba(214, 164, 58, 0.75);
+  background: #fff9e9;
+}
+
+.achievement-badge.pending {
+  color: var(--muted);
+  background: #f7fafc;
+}
+
+.achievement-icon {
+  display: grid;
+  width: 2.1rem;
+  height: 2.1rem;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--navy);
+  background: var(--gold);
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+
+.achievement-badge.pending .achievement-icon {
+  color: var(--muted);
+  background: #e4eef5;
+}
+
+.achievement-badge strong {
+  color: var(--navy);
+  text-transform: capitalize;
+}
+
+.achievement-badge small {
+  font-weight: 800;
+}
+
 .report-actions {
   display: flex;
   flex-wrap: wrap;

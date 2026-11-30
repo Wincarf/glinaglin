@@ -566,6 +566,19 @@ test('final report displays score diagnostics concepts export controls and resta
   harness.cleanup();
 });
 
+test('final report renders certificate panel and achievement badges', async () => {
+  const harness = await createMissionHarness('report');
+  const { fixture } = harness;
+
+  assert(fixture.querySelector('.certificate-panel'), 'missing certificate panel');
+  assert(fixture.querySelector('.achievement-grid'), 'missing achievement grid');
+  assertEqual(fixture.querySelectorAll('.achievement-badge').length, 5, 'achievement badge count');
+  assert(fixture.querySelector('button[name="copy-result"]'), 'missing copy control');
+  assert(fixture.querySelector('button[name="download-result"]'), 'missing download control');
+  assert(fixture.querySelector('button[name="restart"]'), 'missing restart control');
+  harness.cleanup();
+});
+
 test('copied report payload is valid anonymized JSON', async () => {
   const harness = await createMissionHarness('report', state => ({
     ...state,
