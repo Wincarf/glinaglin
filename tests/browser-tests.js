@@ -356,6 +356,61 @@ test('operation strip exposes completed and pending states to assistive technolo
   harness.cleanup();
 });
 
+test('question alternatives include visual emoji cards', async () => {
+  const assessment = await createMissionHarness('assessment-pre');
+  assert(assessment.fixture.querySelector('.option .option-emoji'), 'assessment alternative emoji missing');
+  assessment.cleanup();
+
+  const mission = await createMissionHarness('mission-cota');
+  assert(mission.fixture.querySelector('.option .option-emoji'), 'mission alternative emoji missing');
+  assert(mission.fixture.querySelector('.option-emoji svg')?.getAttribute('style')?.includes('color:'), 'mission alternative icon color missing');
+  mission.cleanup();
+});
+
+test('quota visual uses a static intuitive ten-group grid', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  assertEqual(fixture.querySelectorAll('.quota-cell').length, 10, 'initial static quota grid missing');
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  assertEqual(fixture.querySelectorAll('.quota-cell.owner-ana').length, 1, 'Ana group count');
+  assertEqual(fixture.querySelectorAll('.quota-cell.owner-bruno').length, 2, 'Bruno group count');
+  assertEqual(fixture.querySelectorAll('.quota-cell.owner-carlos').length, 3, 'Carlos group count');
+  assertEqual(fixture.querySelectorAll('.quota-cell.owner-available').length, 4, 'available group count');
+  harness.cleanup();
+});
+
+test('token option icon looks like a labeled gold coin', async () => {
+  const harness = await createMissionHarness('mission-tokenizacao');
+  harness.fixture.querySelector('button[name="start-tokenization"]')?.click();
+  const icon = harness.fixture.querySelector('[data-choice-id="represent-rights"] .option-emoji svg');
+  assert(icon?.textContent.includes('TOKEN'), 'token coin label missing');
+  assert(icon?.innerHTML.includes('#f5c54c'), 'token gold coin color missing');
+  harness.cleanup();
+});
+
+test('tokenization uses an emission conveyor visual', async () => {
+  const harness = await createMissionHarness('mission-tokenizacao');
+  harness.fixture.querySelector('button[name="start-tokenization"]')?.click();
+  assert(harness.fixture.querySelector('.emission-conveyor'), 'emission conveyor missing');
+  assert(harness.fixture.querySelector('.quota-chip'), 'incoming quota chips missing');
+  assert(harness.fixture.querySelector('.emission-core'), 'emission core missing');
+  assert(harness.fixture.querySelector('.emitted-token'), 'emitted tokens missing');
+  harness.cleanup();
+});
+
+test('quota value alternatives use a green money icon', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const icon = harness.fixture.querySelector('[data-choice-id="1000"] .option-emoji svg');
+  assertEqual(icon?.getAttribute('aria-label'), 'money', 'quota value icon is not money');
+  assert(icon?.getAttribute('style')?.includes('#238f5b'), 'money icon is not green');
+  harness.cleanup();
+});
+
 test('lina pose changes crossfade instead of cutting abruptly', async () => {
   const harness = await createMissionHarness('mission-cota');
   const { fixture } = harness;
@@ -452,7 +507,7 @@ test('journey progress renders a visual trail with stage nodes', async () => {
 
 test('visual polish hooks exist for Lina and mission scenes', async () => {
   const cota = await createMissionHarness('mission-cota');
-  assert(cota.fixture.querySelector('.quota-shine'), 'missing quota shine effect');
+  assert(cota.fixture.querySelector('.quota-cell'), 'missing static quota cell visual');
   cota.cleanup();
 
   const token = await createMissionHarness('mission-tokenizacao');
@@ -783,7 +838,7 @@ test('cota mission reveals proportional visual segments only after allocation', 
   const { fixture } = harness;
   const initialVisual = fixture.querySelector('.quota-visual');
   assert(initialVisual, 'missing quota visual');
-  assertEqual(initialVisual.querySelectorAll('.quota-unit').length, 10, 'initial quota unit count');
+  assertEqual(initialVisual.querySelectorAll('.quota-cell').length, 10, 'initial quota cell count');
   assert(!initialVisual.textContent.includes('Ana:'), 'quota visual revealed Ana answer before allocation');
 
   fixture.querySelector('[data-choice-id="1000"]')?.click();
@@ -794,7 +849,7 @@ test('cota mission reveals proportional visual segments only after allocation', 
   fixture.querySelector('button[name="submit-quotas"]')?.click();
 
   const visual = fixture.querySelector('.quota-visual');
-  assertEqual(visual.querySelectorAll('.quota-segment').length, 4, 'quota segment count');
+  assertEqual(visual.querySelectorAll('.quota-cell[class*=owner-]').length, 10, 'allocated quota cell count');
   for (const label of ['Ana', 'Bruno', 'Carlos', 'Disponível']) {
     assert(visual.textContent.includes(label), `missing quota segment ${label}`);
   }
@@ -806,7 +861,7 @@ test('tokenizacao mission activates cotas-to-tokens transformation scene', async
   harness.fixture.querySelector('button[name="start-tokenization"]')?.click();
   const scene = harness.fixture.querySelector('.token-transform.active');
   assert(scene, 'missing active token transformation scene');
-  assert(scene.querySelectorAll('.token-dot').length >= 5, 'missing animated token dots');
+  assert(scene.querySelectorAll('.emitted-token').length >= 5, 'missing emitted token visuals');
   harness.cleanup();
 });
 

@@ -1,6 +1,7 @@
 import { MISSION_CONTENT, TEACH_BACK_PROMPT } from './content.js';
 import { getTotalScore } from './scoring.js';
 import { linaImage } from './lina.js';
+import { emojiForOption } from './answer-visuals.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -84,8 +85,9 @@ function missionShell(mission, state, body) {
 }
 
 function choiceButtons(options) {
-  return options.map(option => `
+  return options.map((option, index) => `
     <button class="option" type="button" data-choice-id="${escapeHtml(option.id)}">
+      <span class="option-emoji" aria-hidden="true">${emojiForOption(option, index)}</span>
       <span>${escapeHtml(option.text)}</span>
     </button>
   `).join('');
@@ -106,40 +108,38 @@ function formatLedgerQuantity(quantity, index) {
 }
 
 function quotaVisual(revealAllocation) {
-  if (!revealAllocation) {
-    const units = Array.from({ length: 10 }, (_, index) => `<span class="quota-unit" style="--i:${index}"></span>`).join('');
-    return `
-      <section class="quota-visual" aria-label="Bloco visual de R$ 1 milhão dividido em cotas">
-        <div class="quota-visual-header"><strong>R$ 1.000.000 fictícios</strong><span>1.000 cotas</span></div>
-        <div class="quota-bar quota-units" aria-hidden="true">${units}<span class="quota-shine"></span></div>
-        <div class="quota-visual-legend"><span>Cada grupo visual representa 100 cotas. Calcule como distribuí-las na simulação.</span></div>
-      </section>
-    `;
-  }
-
-  const segments = [
-    { label: 'Ana', quotas: 100, percent: 10 },
-    { label: 'Bruno', quotas: 200, percent: 20 },
-    { label: 'Carlos', quotas: 300, percent: 30 },
-    { label: 'Disponível', quotas: 400, percent: 40 }
+  const owners = [
+    { label: 'Ana', quotas: 100, cells: 1, className: 'owner-ana' },
+    { label: 'Bruno', quotas: 200, cells: 2, className: 'owner-bruno' },
+    { label: 'Carlos', quotas: 300, cells: 3, className: 'owner-carlos' },
+    { label: 'Disponível', quotas: 400, cells: 4, className: 'owner-available' }
   ];
+  const assignedOwners = owners.flatMap(owner => Array.from({ length: owner.cells }, () => owner));
+  const cells = Array.from({ length: 10 }, (_, index) => {
+    const owner = revealAllocation ? assignedOwners[index] : null;
+    return `<span class="quota-cell ${owner ? owner.className : ''}"><i aria-hidden="true"></i><strong>100</strong></span>`;
+  }).join('');
   return `
-    <section class="quota-visual" aria-label="Bloco visual de R$ 1 milhão dividido em cotas">
+    <section class="quota-visual" aria-label="Visual estático de R$ 1 milhão dividido em 1.000 cotas">
       <div class="quota-visual-header"><strong>R$ 1.000.000 fictícios</strong><span>1.000 cotas</span></div>
-      <div class="quota-bar" aria-hidden="true">
-        <span class="quota-shine"></span>${segments.map((segment, index) => `<span class="quota-segment segment-${index}" style="width:${segment.percent}%"><strong>${escapeHtml(segment.label)}</strong><small>${segment.quotas} cotas</small></span>`).join('')}
-      </div>
-      <div class="quota-visual-legend">${segments.map(segment => `<span>${escapeHtml(segment.label)}: ${segment.quotas} cotas</span>`).join('')}</div>
+      <div class="quota-grid-visual" aria-hidden="true">${cells}</div>
+      <div class="quota-visual-legend"><span>${revealAllocation ? owners.map(owner => `${escapeHtml(owner.label)}: ${owner.quotas} cotas`).join(' · ') : 'Cada bloco representa 100 cotas. Calcule como distribuí-las na simulação.'}</span></div>
     </section>
   `;
 }
 
 function tokenTransformScene(started) {
-  const dots = Array.from({ length: 8 }, (_, index) => `<span class="token-dot" style="--i:${index}"></span>`).join('');
+  const quotaChips = Array.from({ length: 4 }, (_, index) => `<span class="quota-chip" style="--i:${index}"></span>`).join('');
+  const emittedTokens = Array.from({ length: 5 }, (_, index) => `<span class="emitted-token" style="--i:${index}"></span>`).join('');
   return `
-    <div class="token-transform ${started ? 'active' : ''}" aria-hidden="true">
+    <div class="token-transform emission-conveyor ${started ? 'active' : ''}" aria-hidden="true">
       <span class="transform-endpoint transform-cotas">cotas</span>
-      <span class="transform-track"><span class="token-beam"></span>${dots}</span>
+      <span class="transform-track conveyor-track">
+        <span class="token-beam"></span>
+        ${quotaChips}
+        <span class="emission-core"><i></i></span>
+        ${emittedTokens}
+      </span>
       <span class="transform-endpoint transform-tokens">tokens</span>
     </div>
   `;
