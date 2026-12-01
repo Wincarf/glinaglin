@@ -1347,3 +1347,9 @@ blockquote {
     transition-duration: 0.01ms !important;
   }
 }
+
+.option-emoji svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  color: var(--teal);
+}
