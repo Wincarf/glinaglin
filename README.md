@@ -6,6 +6,9 @@
   <p>
     <strong>Simulação fictícia</strong> · Web estático · Sem cadastro · Sem backend · Acessível
   </p>
+  <p>
+    <a href="https://glinaglin.netlify.app/"><strong>Jogar agora</strong></a>
+  </p>
 </div>
 
 **Glina Glin** é um jogo educativo single player que conduz a pessoa jogadora por uma operação simulada de **R$ 1.000.000** no Edifício Aurora. Com orientação da mascote **Lina**, o participante aprende cinco conceitos na prática: **cota, tokenização, carteira, registro e risco**.
