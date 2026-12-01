@@ -423,6 +423,42 @@ test('validated quota values replace paused drafts after reload', async () => {
   harness.cleanup();
 });
 
+test('back control returns one stage and preserves unsubmitted quota draft', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 111);
+
+  const backButton = fixture.querySelector('button[name="go-back-stage"]');
+  assert(backButton, 'missing back control');
+  backButton.click();
+  assertEqual(harness.getState().stage, 'briefing', 'back did not return to briefing');
+  assert(harness.getState().resumeDrafts?.['mission-cota']?.some(control => control.key === 'ana' && control.value === '111'), 'quota draft was not saved before going back');
+
+  fixture.querySelector('button[name="accept-mission"]')?.click();
+  assertEqual(harness.getState().stage, 'mission-cota', 'accept mission did not return to cota');
+  assertEqual(fixture.querySelector('[name="ana"]')?.value, '111', 'quota draft was not restored after returning forward');
+  harness.cleanup();
+});
+
+test('back control is hidden at journey start and review does not duplicate score', async () => {
+  const participantHarness = await createMissionHarness('participant-code');
+  assert(!participantHarness.fixture.querySelector('button[name="go-back-stage"]'), 'back control visible at participant code');
+  participantHarness.cleanup();
+
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  const scoreFor = () => Object.values(harness.getState().scorecard.missions.cota.checkpoints).reduce((sum, checkpoint) => sum + checkpoint.awarded, 0);
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  assertEqual(scoreFor(), 50, 'initial correct answer did not score');
+
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  fixture.querySelector('button[name="accept-mission"]')?.click();
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  assertEqual(scoreFor(), 50, 'reviewing a completed checkpoint duplicated score');
+  harness.cleanup();
+});
+
 test('cota mission validates allocation and advances after feedback', async () => {
   const harness = await createMissionHarness('mission-cota');
   const { fixture } = harness;

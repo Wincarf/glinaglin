@@ -192,6 +192,9 @@ function appendGlobalControls(root, state, handlers) {
   const enabled = isSoundEnabled();
   const wrapper = document.createElement('div');
   wrapper.className = 'global-controls';
+  const backButton = STAGES.indexOf(state.stage) > 1
+    ? '<button class="back-button" type="button" name="go-back-stage">Voltar</button>'
+    : '';
   const homeButton = state.stage !== 'welcome'
     ? '<button class="home-button" type="button" name="open-home-confirmation">Tela inicial</button>'
     : '';
@@ -207,6 +210,7 @@ function appendGlobalControls(root, state, handlers) {
     : '';
   wrapper.innerHTML = `
     <div class="control-buttons">
+      ${backButton}
       ${homeButton}
       <button class="sound-toggle" type="button" aria-pressed="${enabled}" aria-label="${enabled ? 'Desligar som' : 'Ligar som'}">${enabled ? 'Som ligado' : 'Som desligado'}</button>
     </div>
@@ -214,6 +218,7 @@ function appendGlobalControls(root, state, handlers) {
   `;
   root.appendChild(wrapper);
   wrapper.querySelector('.sound-toggle')?.addEventListener('click', () => handlers.toggleSound?.());
+  wrapper.querySelector('button[name="go-back-stage"]')?.addEventListener('click', () => handlers.goBack?.(captureEditableValues(root)));
   wrapper.querySelector('button[name="open-home-confirmation"]')?.addEventListener('click', () => handlers.requestHomeConfirmation?.());
   wrapper.querySelector('button[name="cancel-home"]')?.addEventListener('click', () => handlers.cancelHomeConfirmation?.());
   wrapper.querySelector('button[name="confirm-home"]')?.addEventListener('click', () => handlers.confirmHome?.(captureEditableValues(root)));
@@ -386,6 +391,26 @@ export function createHandlers(dispatch, getState = () => null) {
           ...state,
           stage: state.resumeStage,
           resumeStage: null,
+          updatedAt: new Date().toISOString(),
+          ui: {
+            ...state.ui,
+            feedback: null,
+            homeConfirmation: false
+          }
+        };
+      });
+    },
+    goBack(draftValues = []) {
+      dispatch(state => {
+        const index = STAGES.indexOf(state.stage);
+        if (index <= 1) return state;
+        return {
+          ...state,
+          stage: STAGES[index - 1],
+          resumeDrafts: {
+            ...(state.resumeDrafts || {}),
+            ...(draftValues.length ? { [state.stage]: draftValues } : {})
+          },
           updatedAt: new Date().toISOString(),
           ui: {
             ...state.ui,

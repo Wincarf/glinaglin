@@ -920,6 +920,7 @@ blockquote {
   gap: 0.6rem;
 }
 
+.back-button,
 .home-button,
 .sound-toggle {
   min-height: 44px;
