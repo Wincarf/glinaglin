@@ -22,6 +22,83 @@ async function nextTick() {
 
 window.GlinaGlinTest = { test, assert, assertEqual, nextTick };
 
+test('index applies strict static security policy metadata', async () => {
+  const html = await (await fetch('/index.html')).text();
+  assert(html.includes('http-equiv="Content-Security-Policy"'), 'missing CSP meta');
+  for (const directive of ["default-src 'self'", "script-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-src 'none'", "connect-src 'self'"]) {
+    assert(html.includes(directive), `missing CSP directive ${directive}`);
+  }
+  assert(html.includes('name="referrer" content="no-referrer"'), 'missing no-referrer policy');
+});
+
+test('stored state validation rejects unsafe or malformed persisted data', async () => {
+  const stateModule = await import('/src/state.js');
+  const valid = stateModule.createGameState('P01');
+  const malicious = {
+    ...valid,
+    participantCode: '<img src=x onerror=alert(1)>'.repeat(10),
+    teachBack: '<script>alert(1)</script>'.repeat(200),
+    missionProgress: { completedCheckpoints: ['x'], completedMissions: 'not-array' }
+  };
+  assertEqual(stateModule.restoreState(JSON.stringify(malicious)), null, 'malformed persisted state accepted');
+});
+
+test('stored state validation rejects tampered scorecard values', async () => {
+  const stateModule = await import('/src/state.js');
+  const valid = stateModule.createGameState('P01');
+  valid.scorecard.missions.cota.checkpoints['division-total'].awarded = '<img src=x onerror=alert(1)>';
+  assertEqual(stateModule.restoreState(JSON.stringify(valid)), null, 'tampered scorecard accepted');
+});
+
+test('stored state validation rejects tampered transient UI feedback', async () => {
+  const stateModule = await import('/src/state.js');
+  const valid = stateModule.createGameState('P01');
+  valid.ui = {
+    feedback: {
+      missionId: 'cota',
+      type: 'success',
+      message: 'ok',
+      pointsAwarded: '50<img src=x onerror=alert(1)>'
+    }
+  };
+  assertEqual(stateModule.restoreState(JSON.stringify(valid)), null, 'tampered UI feedback accepted');
+});
+
+test('source avoids dangerous dynamic code execution primitives', async () => {
+  const files = ['main.js', 'state.js', 'ui.js', 'ui-missions.js', 'ui-report.js', 'rules.js', 'results.js', 'scoring.js', 'audio.js', 'answer-visuals.js', 'lina.js'];
+  for (const file of files) {
+    const source = await (await fetch(`/src/${file}`)).text();
+    for (const forbidden of ['eval(', 'new Function', 'document.write', 'outerHTML']) {
+      assert(!source.includes(forbidden), `${file} contains ${forbidden}`);
+    }
+  }
+});
+
+test('report renders teach-back as text rather than HTML', async () => {
+  const payload = '<img src=x onerror="window.__xss=1"><script>window.__xss=1</script>';
+  const harness = await createMissionHarness('report', state => ({ ...state, teachBack: payload }));
+  assert(!harness.fixture.querySelector('img[src="x"]'), 'teach-back image injected');
+  assert(!harness.fixture.querySelector('script'), 'teach-back script injected');
+  assert(!window.__xss, 'teach-back script executed');
+  harness.cleanup();
+});
+
+test('stored state validation rejects oversized and invalid resume payloads', async () => {
+  const stateModule = await import('/src/state.js');
+  const valid = stateModule.createGameState('P01');
+  const oversized = JSON.stringify({ ...valid, teachBack: 'x'.repeat(120000) });
+  assertEqual(stateModule.restoreState(oversized), null, 'oversized persisted state accepted');
+  const invalidResume = { ...valid, resumeStage: 'not-a-stage' };
+  assertEqual(stateModule.restoreState(JSON.stringify(invalidResume)), null, 'invalid resume stage accepted');
+});
+
+test('teach back input is length-limited and rendered escaped', async () => {
+  const harness = await createMissionHarness('teach-back');
+  const textarea = harness.fixture.querySelector('textarea[name="teach-back"]');
+  assertEqual(textarea?.getAttribute('maxlength'), '1000', 'missing teach-back maxlength');
+  harness.cleanup();
+});
+
 test('app root renders the game title', () => {
   assert(document.querySelector('#app'), 'missing #app');
   assert(document.body.textContent.includes('Glina Glin'), 'missing title');

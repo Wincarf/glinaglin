@@ -672,7 +672,8 @@ export function createHandlers(dispatch, getState = () => null) {
     downloadResult() {
       const state = getState();
       const json = JSON.stringify(buildExportPayload(state), null, 2);
-      const filename = `glina-glin-resultado-${state.participantCode || 'P01'}.json`;
+      const safeParticipant = String(state.participantCode || 'P01').replace(/[^A-Z0-9_-]/gi, '').slice(0, 20) || 'P01';
+      const filename = `glina-glin-resultado-${safeParticipant}.json`;
       const blob = new Blob([json], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
