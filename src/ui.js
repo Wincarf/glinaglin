@@ -273,6 +273,13 @@ function withResumeDraft(state, stage, values) {
   };
 }
 
+function withoutResumeDraft(state, stage) {
+  if (!state.resumeDrafts?.[stage]) return state;
+  const resumeDrafts = { ...state.resumeDrafts };
+  delete resumeDrafts[stage];
+  return { ...state, resumeDrafts };
+}
+
 export function renderApp(state, root, handlers) {
   if (!root) return;
 
@@ -595,7 +602,7 @@ export function createHandlers(dispatch, getState = () => null) {
         next.stage = 'report';
         next.completedAt = next.completedAt || new Date().toISOString();
         next.updatedAt = new Date().toISOString();
-        return clearFeedback(next);
+        return clearFeedback(withoutResumeDraft(next, 'teach-back'));
       });
     },
     copyResult() {

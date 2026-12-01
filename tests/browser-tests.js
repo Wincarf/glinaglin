@@ -459,6 +459,42 @@ test('back control is hidden at journey start and review does not duplicate scor
   harness.cleanup();
 });
 
+test('returning from report does not resurrect an older teach-back draft', async () => {
+  const harness = await createMissionHarness('teach-back');
+  const { fixture } = harness;
+  harness.handlers.goBack([{ key: 'teach-back', type: 'textarea', value: 'rascunho antigo' }]);
+  harness.handlers.advanceStage();
+  const textarea = fixture.querySelector('textarea[name="teach-back"]');
+  assertEqual(textarea?.value, 'rascunho antigo', 'paused teach-back draft missing before editing');
+  textarea.value = 'explicação final nova';
+  textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  fixture.querySelector('button[name="save-teach-back"]')?.click();
+  assertEqual(harness.getState().stage, 'report', 'teach-back did not reach report');
+
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assertEqual(harness.getState().stage, 'teach-back', 'report back control did not return to teach-back');
+  assertEqual(fixture.querySelector('textarea[name="teach-back"]')?.value, 'explicação final nova', 'older teach-back draft replaced the delivered reflection');
+  harness.cleanup();
+});
+
+test('reviewing a completed checkpoint does not overwrite its final valid answer', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  assert(fixture.querySelector('button[name="continue-mission"]'), 'completed cota mission missing continue control');
+
+  fixture.querySelector('[data-choice-id="100"]')?.click();
+  assert(fixture.querySelector('.feedback.error'), 'review error feedback missing');
+  assertEqual(harness.getState().finalAnswers['cota.division-total']?.choiceId, '1000', 'invalid review overwrote final valid answer');
+  assert(fixture.querySelector('button[name="continue-mission"]'), 'invalid review removed mission continuation');
+  harness.cleanup();
+});
+
 test('cota mission validates allocation and advances after feedback', async () => {
   const harness = await createMissionHarness('mission-cota');
   const { fixture } = harness;
