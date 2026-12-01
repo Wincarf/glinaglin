@@ -13,6 +13,12 @@ const ICONS = {
   fallback: ['fallback', '<path d="M12 3l8 9-8 9-8-9z"/>']
 };
 
+const ICON_COLORS = {
+  fraction: '#d6a43a', document: '#4f7fb8', token: '#7c5cbf', chart: '#238f5b',
+  wallet: '#c75b26', security: '#167c80', inspect: '#3b82c4', transfer: '#6658a8',
+  liquidity: '#1596ad', warning: '#c84f45', money: '#c28b18', fallback: '#5f7080'
+};
+
 const OPTION_ICONS = {
   fraction: 'fraction', hundred: 'fraction', ten: 'fraction', thousand: 'fraction', 100: 'fraction', 1000: 'fraction', 10000: 'fraction',
   deed: 'document', rights: 'document', legal: 'document', 'represent-rights': 'token', 'digital-representation': 'token', 'no-token': 'token',
@@ -27,7 +33,7 @@ const OPTION_ICONS = {
 
 function icon(name) {
   const [label, shapes] = ICONS[name] || ICONS.fallback;
-  return `<svg viewBox="0 0 24 24" role="img" aria-label="${label}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${shapes}</svg>`;
+  return `<svg viewBox="0 0 24 24" role="img" aria-label="${label}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color: ${ICON_COLORS[name] || ICON_COLORS.fallback}">${shapes}</svg>`;
 }
 
 export function emojiForOption(option) {

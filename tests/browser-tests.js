@@ -363,6 +363,7 @@ test('question alternatives include visual emoji cards', async () => {
 
   const mission = await createMissionHarness('mission-cota');
   assert(mission.fixture.querySelector('.option .option-emoji'), 'mission alternative emoji missing');
+  assert(mission.fixture.querySelector('.option-emoji svg')?.getAttribute('style')?.includes('color:'), 'mission alternative icon color missing');
   mission.cleanup();
 });
 
