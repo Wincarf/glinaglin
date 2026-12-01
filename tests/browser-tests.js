@@ -356,6 +356,90 @@ test('operation strip exposes completed and pending states to assistive technolo
   harness.cleanup();
 });
 
+test('mission completion plays the distinct completion sound', async () => {
+  const audio = await import('/src/audio.js');
+  const originalContext = window.AudioContext;
+  const frequencies = [];
+  class FakeAudioContext {
+    constructor() {
+      this.currentTime = 0;
+      this.state = 'running';
+      this.destination = {};
+    }
+    createOscillator() {
+      return {
+        type: 'sine',
+        frequency: { setValueAtTime: value => frequencies.push(value) },
+        connect() {},
+        start() {},
+        stop() {}
+      };
+    }
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {}
+        },
+        connect() {}
+      };
+    }
+    resume() { return Promise.resolve(); }
+  }
+  window.AudioContext = FakeAudioContext;
+  audio.setSoundEnabled(true);
+
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  frequencies.length = 0;
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  assert(frequencies.includes(1318.51), 'mission completion did not use distinct completion sound');
+  harness.cleanup();
+  window.AudioContext = originalContext;
+});
+
+test('journey progress renders a visual trail with stage nodes', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const nodes = [...harness.fixture.querySelectorAll('.journey-node')];
+  assertEqual(nodes.length, 8, 'journey trail node count');
+  assert(nodes.some(node => node.classList.contains('current') && node.textContent.toLowerCase().includes('cota')), 'current cota node missing');
+  assert(nodes.some(node => node.classList.contains('done')), 'completed trail node missing');
+  harness.cleanup();
+});
+
+test('visual polish hooks exist for Lina and mission scenes', async () => {
+  const cota = await createMissionHarness('mission-cota');
+  assert(cota.fixture.querySelector('.quota-shine'), 'missing quota shine effect');
+  cota.cleanup();
+
+  const token = await createMissionHarness('mission-tokenizacao');
+  token.fixture.querySelector('button[name="start-tokenization"]')?.click();
+  assert(token.fixture.querySelector('.token-beam'), 'missing token emission beam');
+  token.cleanup();
+
+  const ledger = await createMissionHarness('mission-registro');
+  ledger.fixture.querySelector('button[name="inspect-ledger"]')?.click();
+  assert(ledger.fixture.querySelector('.ledger-highlight.ledger-scan'), 'missing ledger scan effect');
+  ledger.cleanup();
+
+  const css = await (await fetch('/styles.css')).text();
+  assert(css.includes('lina-enter'), 'missing Lina transition animation');
+  assert(css.includes('cubic-bezier(0.23, 1, 0.32, 1)'), 'missing open-design easing');
+});
+
+test('sound palette exposes mission completion identity', async () => {
+  const audio = await import('/src/audio.js');
+  assert(typeof audio.getSoundPalette === 'function', 'missing sound palette inspection');
+  for (const name of ['click', 'success', 'error', 'tokenize', 'wallet', 'complete']) {
+    assert(audio.getSoundPalette().includes(name), `missing sound identity ${name}`);
+  }
+});
+
 test('journey progress bar reflects current stage and final completion', async () => {
   const missionHarness = await createMissionHarness('mission-cota');
   const progress = missionHarness.fixture.querySelector('.journey-progress[role="progressbar"]');

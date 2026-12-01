@@ -114,7 +114,7 @@ function quotaVisual(revealAllocation) {
     return `
       <section class="quota-visual" aria-label="Bloco visual de R$ 1 milhão dividido em cotas">
         <div class="quota-visual-header"><strong>R$ 1.000.000 fictícios</strong><span>1.000 cotas</span></div>
-        <div class="quota-bar quota-units" aria-hidden="true">${units}</div>
+        <div class="quota-bar quota-units" aria-hidden="true">${units}<span class="quota-shine"></span></div>
         <div class="quota-visual-legend"><span>Cada grupo visual representa 100 cotas. Calcule como distribuí-las na simulação.</span></div>
       </section>
     `;
@@ -130,7 +130,7 @@ function quotaVisual(revealAllocation) {
     <section class="quota-visual" aria-label="Bloco visual de R$ 1 milhão dividido em cotas">
       <div class="quota-visual-header"><strong>R$ 1.000.000 fictícios</strong><span>1.000 cotas</span></div>
       <div class="quota-bar" aria-hidden="true">
-        ${segments.map((segment, index) => `<span class="quota-segment segment-${index}" style="width:${segment.percent}%"><strong>${escapeHtml(segment.label)}</strong><small>${segment.quotas} cotas</small></span>`).join('')}
+        <span class="quota-shine"></span>${segments.map((segment, index) => `<span class="quota-segment segment-${index}" style="width:${segment.percent}%"><strong>${escapeHtml(segment.label)}</strong><small>${segment.quotas} cotas</small></span>`).join('')}
       </div>
       <div class="quota-visual-legend">${segments.map(segment => `<span>${escapeHtml(segment.label)}: ${segment.quotas} cotas</span>`).join('')}</div>
     </section>
@@ -142,7 +142,7 @@ function tokenTransformScene(started) {
   return `
     <div class="token-transform ${started ? 'active' : ''}" aria-hidden="true">
       <span class="transform-endpoint transform-cotas">cotas</span>
-      <span class="transform-track">${dots}</span>
+      <span class="transform-track"><span class="token-beam"></span>${dots}</span>
       <span class="transform-endpoint transform-tokens">tokens</span>
     </div>
   `;
@@ -285,7 +285,7 @@ function renderRegistro(state, container, handlers, mission) {
   const inspected = isComplete(state, 'registro', 'inspect-ledger');
   const answered = isComplete(state, 'registro', 'ledger-transfer');
   const rows = mission.ledger.map((entry, index) => `
-    <tr class="${entry.quantity === -50 ? 'ledger-highlight' : ''}"><td>${escapeHtml(entry.event)}</td><td>${formatLedgerQuantity(entry.quantity, index)}</td></tr>
+    <tr class="${entry.quantity === -50 ? 'ledger-highlight ledger-scan' : ''}"><td>${escapeHtml(entry.event)}</td><td>${formatLedgerQuantity(entry.quantity, index)}</td></tr>
   `).join('');
 
   container.innerHTML = missionShell(mission, state, `

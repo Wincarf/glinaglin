@@ -168,10 +168,26 @@ const STAGE_PROGRESS_LABELS = {
   report: 'relatório final'
 };
 
+const JOURNEY_NODES = [
+  { label: 'Início', stages: ['welcome', 'participant-code'] },
+  { label: 'Diagnóstico', stages: ['assessment-pre'] },
+  { label: 'Cota', stages: ['briefing', 'mission-cota'] },
+  { label: 'Tokens', stages: ['mission-tokenizacao'] },
+  { label: 'Carteiras', stages: ['mission-carteira'] },
+  { label: 'Registro', stages: ['mission-registro'] },
+  { label: 'Risco', stages: ['mission-risco'] },
+  { label: 'Final', stages: ['assessment-post', 'teach-back', 'report'] }
+];
+
 function journeyProgressMarkup(state) {
   const stageIndex = Math.max(0, STAGES.indexOf(state.stage));
   const percent = Math.round((stageIndex / (STAGES.length - 1)) * 100);
   const label = STAGE_PROGRESS_LABELS[state.stage] || 'etapa atual';
+  const currentNodeIndex = Math.max(0, JOURNEY_NODES.findIndex(node => node.stages.includes(state.stage)));
+  const nodes = JOURNEY_NODES.map((node, index) => {
+    const status = index < currentNodeIndex ? 'done' : index === currentNodeIndex ? 'current' : 'upcoming';
+    return `<span class="journey-node ${status}"><i aria-hidden="true"></i><span>${escapeHtml(node.label)}</span></span>`;
+  }).join('');
   return `
     <div class="journey-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-valuetext="${percent}% concluído, ${escapeHtml(label)}">
       <div class="journey-progress-copy">
@@ -179,6 +195,7 @@ function journeyProgressMarkup(state) {
         <strong>${percent}%</strong>
       </div>
       <div class="journey-progress-track" aria-hidden="true"><span style="width: ${percent}%"></span></div>
+      <div class="journey-trail" aria-hidden="true">${nodes}</div>
       <span class="journey-progress-stage">${escapeHtml(label)}</span>
     </div>
   `;
@@ -381,6 +398,11 @@ function completeWithFeedback(state, missionId, checkpointId, outcome, answerSna
 }
 
 export function createHandlers(dispatch, getState = () => null) {
+  function playMissionOutcome(missionId, wasComplete, fallbackSound) {
+    const isComplete = Boolean(getState()?.missionProgress.completedMissions.includes(missionId));
+    playSound(isComplete && !wasComplete ? 'complete' : fallbackSound);
+  }
+
   return {
     startSession() {
       dispatch(state => startSessionState(state, new Date().toISOString()));
@@ -511,6 +533,7 @@ export function createHandlers(dispatch, getState = () => null) {
       dispatch(state => clearFeedback(advanceStateStage(state)));
     },
     submitChoice(missionId, checkpointId, choiceId) {
+      const wasComplete = Boolean(getState()?.missionProgress.completedMissions.includes(missionId));
       let correct = false;
       dispatch(state => {
         const definition = findChoiceDefinition(missionId, checkpointId);
@@ -527,9 +550,10 @@ export function createHandlers(dispatch, getState = () => null) {
           }
         );
       });
-      playSound(correct ? 'success' : 'error');
+      playMissionOutcome(missionId, wasComplete, correct ? 'success' : 'error');
     },
     submitQuotaAllocation(values) {
+      const wasComplete = Boolean(getState()?.missionProgress.completedMissions.includes('cota'));
       let valid = false;
       dispatch(state => {
         const validation = validateQuotaAllocation(values);
@@ -548,9 +572,10 @@ export function createHandlers(dispatch, getState = () => null) {
         );
         return withResumeDraft(completed, 'mission-cota', values);
       });
-      playSound(valid ? 'success' : 'error');
+      playMissionOutcome('cota', wasComplete, valid ? 'success' : 'error');
     },
     submitWalletDistribution(values) {
+      const wasComplete = Boolean(getState()?.missionProgress.completedMissions.includes('carteira'));
       let valid = false;
       dispatch(state => {
         const validation = validateWalletDistribution(values);
@@ -583,7 +608,7 @@ export function createHandlers(dispatch, getState = () => null) {
           { pointsAwarded: getTotalScore(next.scorecard) - scoreBefore }
         ), 'mission-carteira', values);
       });
-      playSound(valid ? 'wallet' : 'error');
+      playMissionOutcome('carteira', wasComplete, valid ? 'wallet' : 'error');
     },
     inspectLedger() {
       dispatch(state => completeWithFeedback(
@@ -608,6 +633,7 @@ export function createHandlers(dispatch, getState = () => null) {
       playSound('tokenize');
     },
     saveTeachBack(text) {
+      const wasComplete = Boolean(getState()?.missionProgress.completedMissions.includes('risco'));
       dispatch(state => {
         const trimmed = String(text || '').trim();
         if (!trimmed) {
@@ -630,6 +656,9 @@ export function createHandlers(dispatch, getState = () => null) {
         next.updatedAt = new Date().toISOString();
         return clearFeedback(withoutResumeDraft(next, 'teach-back'));
       });
+      if (getState()?.stage === 'report') {
+        playMissionOutcome('risco', wasComplete, 'success');
+      }
     },
     copyResult() {
       const state = getState();
