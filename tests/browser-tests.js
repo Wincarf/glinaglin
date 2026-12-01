@@ -465,6 +465,23 @@ test('back control moves through assessment questions before leaving diagnostics
   harness.cleanup();
 });
 
+test('completed initial diagnostic stays locked when reviewed after missions start', async () => {
+  const harness = await createMissionHarness('assessment-pre');
+  const { fixture } = harness;
+  for (let index = 0; index < 5; index += 1) {
+    fixture.querySelector('[data-option-id]')?.click();
+  }
+  fixture.querySelector('button[name="complete-assessment"]')?.click();
+  assertEqual(harness.getState().stage, 'briefing', 'completed diagnostic did not reach briefing');
+
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assertEqual(harness.getState().stage, 'assessment-pre', 'back from briefing did not review diagnostic');
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assertEqual(harness.getState().stage, 'participant-code', 'back from completed diagnostic did not leave diagnostics');
+  assertEqual(Object.keys(harness.getState().assessment.pre.answers).length, 5, 'completed pre-diagnostic answers were erased');
+  harness.cleanup();
+});
+
 test('back control is hidden at journey start and review does not duplicate score', async () => {
   const participantHarness = await createMissionHarness('participant-code');
   assert(!participantHarness.fixture.querySelector('button[name="go-back-stage"]'), 'back control visible at participant code');

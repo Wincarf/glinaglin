@@ -410,7 +410,7 @@ export function createHandlers(dispatch, getState = () => null) {
     goBack(draftValues = []) {
       dispatch(state => {
         const assessmentPhase = state.stage === 'assessment-pre' ? 'pre' : state.stage === 'assessment-post' ? 'post' : null;
-        if (assessmentPhase) {
+        if (assessmentPhase && !state.assessment[assessmentPhase].completed) {
           const questions = assessmentQuestionsFor(assessmentPhase);
           const answeredIds = questions.map(question => question.id).filter(id => state.assessment[assessmentPhase].answers[id]);
           if (answeredIds.length) {
