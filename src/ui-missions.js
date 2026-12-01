@@ -1,5 +1,6 @@
 import { MISSION_CONTENT, TEACH_BACK_PROMPT } from './content.js';
 import { getTotalScore } from './scoring.js';
+import { linaImage } from './lina.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -34,10 +35,6 @@ function missionRecap(mission, state, ready = false) {
   if (!complete) return '';
   const particles = Array.from({ length: 6 }, (_, index) => `<i style="--i:${index}"></i>`).join('');
   return `<section class="mission-recap celebration-pop" aria-live="polite"><span class="celebration-burst" aria-hidden="true">${particles}</span><strong>Você aprendeu:</strong> ${escapeHtml(mission.learning)}</section>`;
-}
-
-function linaImage(pose, alt) {
-  return `<img class="lina" src="/assets/lina/${pose}" alt="${escapeHtml(alt)}">`;
 }
 
 function resolveLinaPose(mission, state) {
