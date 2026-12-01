@@ -108,21 +108,22 @@ function formatLedgerQuantity(quantity, index) {
 }
 
 function quotaVisual(revealAllocation) {
-  const fragments = Array.from({ length: 10 }, (_, index) => `<span class="quota-fragment-piece" style="--i:${index}"></span>`).join('');
   const owners = [
-    { label: 'Ana', quotas: 100, height: 3.2, className: 'owner-ana' },
-    { label: 'Bruno', quotas: 200, height: 4.1, className: 'owner-bruno' },
-    { label: 'Carlos', quotas: 300, height: 5, className: 'owner-carlos' },
-    { label: 'Disponível', quotas: 400, height: 5.8, className: 'owner-available' }
+    { label: 'Ana', quotas: 100, cells: 1, className: 'owner-ana' },
+    { label: 'Bruno', quotas: 200, cells: 2, className: 'owner-bruno' },
+    { label: 'Carlos', quotas: 300, cells: 3, className: 'owner-carlos' },
+    { label: 'Disponível', quotas: 400, cells: 4, className: 'owner-available' }
   ];
+  const assignedOwners = owners.flatMap(owner => Array.from({ length: owner.cells }, () => owner));
+  const cells = Array.from({ length: 10 }, (_, index) => {
+    const owner = revealAllocation ? assignedOwners[index] : null;
+    return `<span class="quota-cell ${owner ? owner.className : ''}"><i aria-hidden="true"></i><strong>100</strong></span>`;
+  }).join('');
   return `
-    <section class="quota-visual" aria-label="Bloco visual de R$ 1 milhão dividido em cotas">
+    <section class="quota-visual" aria-label="Visual estático de R$ 1 milhão dividido em 1.000 cotas">
       <div class="quota-visual-header"><strong>R$ 1.000.000 fictícios</strong><span>1.000 cotas</span></div>
-      <div class="quota-transformation ${revealAllocation ? 'active' : ''}" aria-hidden="true">
-        <div class="quota-total-block"><span>R$ 1.000.000</span></div>
-        ${revealAllocation ? `<div class="quota-fragment-grid">${fragments}</div><div class="quota-owner-bars">${owners.map(owner => `<span class="quota-owner ${owner.className}" style="height:${owner.height}rem"><strong>${escapeHtml(owner.label)}</strong><small>${owner.quotas}</small></span>`).join('')}</div>` : ''}
-      </div>
-      <div class="quota-visual-legend"><span>${revealAllocation ? owners.map(owner => `${escapeHtml(owner.label)}: ${owner.quotas} cotas`).join(' · ') : 'Cada grupo visual representa 100 cotas. Calcule como distribuí-las na simulação.'}</span></div>
+      <div class="quota-grid-visual" aria-hidden="true">${cells}</div>
+      <div class="quota-visual-legend"><span>${revealAllocation ? owners.map(owner => `${escapeHtml(owner.label)}: ${owner.quotas} cotas`).join(' · ') : 'Cada bloco representa 100 cotas. Calcule como distribuí-las na simulação.'}</span></div>
     </section>
   `;
 }
