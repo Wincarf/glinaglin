@@ -367,6 +367,14 @@ test('question alternatives include visual emoji cards', async () => {
   mission.cleanup();
 });
 
+test('quota value alternatives use a green money icon', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const icon = harness.fixture.querySelector('[data-choice-id="1000"] .option-emoji svg');
+  assertEqual(icon?.getAttribute('aria-label'), 'money', 'quota value icon is not money');
+  assert(icon?.getAttribute('style')?.includes('#238f5b'), 'money icon is not green');
+  harness.cleanup();
+});
+
 test('lina pose changes crossfade instead of cutting abruptly', async () => {
   const harness = await createMissionHarness('mission-cota');
   const { fixture } = harness;
