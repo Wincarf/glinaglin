@@ -599,6 +599,9 @@ export function createHandlers(dispatch, getState = () => null) {
             { values }
           );
         }
+        if (!validation.valid && !wasComplete) {
+          next.missionProgress.completedMissions = next.missionProgress.completedMissions.filter(id => id !== 'carteira');
+        }
         const incorrect = Object.values(validation.errors).join(' ') || 'Confira as quantidades informadas.';
         return withResumeDraft(withFeedback(
           next,

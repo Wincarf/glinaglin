@@ -359,7 +359,8 @@ test('operation strip exposes completed and pending states to assistive technolo
 test('mission completion plays the distinct completion sound', async () => {
   const audio = await import('/src/audio.js');
   const originalContext = window.AudioContext;
-  const frequencies = [];
+  window.__capturedFrequencies = [];
+  const frequencies = window.__capturedFrequencies;
   class FakeAudioContext {
     constructor() {
       this.currentTime = 0;
@@ -369,7 +370,7 @@ test('mission completion plays the distinct completion sound', async () => {
     createOscillator() {
       return {
         type: 'sine',
-        frequency: { setValueAtTime: value => frequencies.push(value) },
+        frequency: { setValueAtTime: value => window.__capturedFrequencies.push(value) },
         connect() {},
         start() {},
         stop() {}
@@ -401,6 +402,33 @@ test('mission completion plays the distinct completion sound', async () => {
   assert(frequencies.includes(1318.51), 'mission completion did not use distinct completion sound');
   harness.cleanup();
   window.AudioContext = originalContext;
+});
+
+test('invalid wallet distribution does not complete or celebrate the mission', async () => {
+  const frequencies = window.__capturedFrequencies || [];
+  const harness = await createMissionHarness('mission-carteira');
+  const { fixture } = harness;
+  const submit = (ana, bruno, carlos) => {
+    setInput(fixture, 'ana', ana);
+    setInput(fixture, 'bruno', bruno);
+    setInput(fixture, 'carlos', carlos);
+    fixture.querySelector('button[name="submit-wallets"]')?.click();
+  };
+
+  submit(100, 0, 0);
+  submit(0, 200, 0);
+  submit(0, 0, 300);
+  frequencies.length = 0;
+  submit(150, 150, 300);
+
+  assert(!harness.getState().missionProgress.completedMissions.includes('carteira'), 'invalid accumulated distribution completed wallet mission');
+  assert(!frequencies.includes(1318.51), 'invalid distribution played mission completion sound');
+
+  frequencies.length = 0;
+  submit(100, 200, 300);
+  assert(harness.getState().missionProgress.completedMissions.includes('carteira'), 'valid distribution did not complete wallet mission');
+  assert(frequencies.includes(1318.51), 'valid completion did not play mission completion sound');
+  harness.cleanup();
 });
 
 test('journey progress renders a visual trail with stage nodes', async () => {
