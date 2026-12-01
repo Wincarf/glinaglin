@@ -356,6 +356,16 @@ test('operation strip exposes completed and pending states to assistive technolo
   harness.cleanup();
 });
 
+test('question alternatives include visual emoji cards', async () => {
+  const assessment = await createMissionHarness('assessment-pre');
+  assert(assessment.fixture.querySelector('.option .option-emoji'), 'assessment alternative emoji missing');
+  assessment.cleanup();
+
+  const mission = await createMissionHarness('mission-cota');
+  assert(mission.fixture.querySelector('.option .option-emoji'), 'mission alternative emoji missing');
+  mission.cleanup();
+});
+
 test('lina pose changes crossfade instead of cutting abruptly', async () => {
   const harness = await createMissionHarness('mission-cota');
   const { fixture } = harness;

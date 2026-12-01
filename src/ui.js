@@ -10,6 +10,7 @@ import { renderMission, renderTeachBack } from './ui-missions.js';
 import { renderReport } from './ui-report.js';
 import { isSoundEnabled, playSound, toggleSound as toggleSoundPreference } from './audio.js';
 import { linaImage } from './lina.js';
+import { emojiForOption } from './answer-visuals.js';
 import {
   advanceStage as advanceStateStage,
   answerAssessment as answerAssessmentState,
@@ -106,9 +107,9 @@ function renderAssessment(root, state, handlers, phase) {
   }
 
   const question = questions[index];
-  const options = question.options.map(option => `
+  const options = question.options.map((option, optionIndex) => `
     <button class="option" type="button" data-option-id="${escapeHtml(option.id)}">
-      <span class="option-marker" aria-hidden="true">${escapeHtml(option.id.slice(0, 1).toUpperCase())}</span>
+      <span class="option-emoji" aria-hidden="true">${emojiForOption(option, optionIndex)}</span>
       <span>${escapeHtml(option.text)}</span>
     </button>
   `).join('');

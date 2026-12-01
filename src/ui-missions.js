@@ -1,6 +1,7 @@
 import { MISSION_CONTENT, TEACH_BACK_PROMPT } from './content.js';
 import { getTotalScore } from './scoring.js';
 import { linaImage } from './lina.js';
+import { emojiForOption } from './answer-visuals.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -84,8 +85,9 @@ function missionShell(mission, state, body) {
 }
 
 function choiceButtons(options) {
-  return options.map(option => `
+  return options.map((option, index) => `
     <button class="option" type="button" data-choice-id="${escapeHtml(option.id)}">
+      <span class="option-emoji" aria-hidden="true">${emojiForOption(option, index)}</span>
       <span>${escapeHtml(option.text)}</span>
     </button>
   `).join('');
