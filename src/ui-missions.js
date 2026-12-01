@@ -108,30 +108,21 @@ function formatLedgerQuantity(quantity, index) {
 }
 
 function quotaVisual(revealAllocation) {
-  if (!revealAllocation) {
-    const units = Array.from({ length: 10 }, (_, index) => `<span class="quota-unit" style="--i:${index}"></span>`).join('');
-    return `
-      <section class="quota-visual" aria-label="Bloco visual de R$ 1 milhão dividido em cotas">
-        <div class="quota-visual-header"><strong>R$ 1.000.000 fictícios</strong><span>1.000 cotas</span></div>
-        <div class="quota-bar quota-units" aria-hidden="true">${units}<span class="quota-shine"></span></div>
-        <div class="quota-visual-legend"><span>Cada grupo visual representa 100 cotas. Calcule como distribuí-las na simulação.</span></div>
-      </section>
-    `;
-  }
-
-  const segments = [
-    { label: 'Ana', quotas: 100, percent: 10 },
-    { label: 'Bruno', quotas: 200, percent: 20 },
-    { label: 'Carlos', quotas: 300, percent: 30 },
-    { label: 'Disponível', quotas: 400, percent: 40 }
+  const fragments = Array.from({ length: 10 }, (_, index) => `<span class="quota-fragment-piece" style="--i:${index}"></span>`).join('');
+  const owners = [
+    { label: 'Ana', quotas: 100, height: 3.2, className: 'owner-ana' },
+    { label: 'Bruno', quotas: 200, height: 4.1, className: 'owner-bruno' },
+    { label: 'Carlos', quotas: 300, height: 5, className: 'owner-carlos' },
+    { label: 'Disponível', quotas: 400, height: 5.8, className: 'owner-available' }
   ];
   return `
     <section class="quota-visual" aria-label="Bloco visual de R$ 1 milhão dividido em cotas">
       <div class="quota-visual-header"><strong>R$ 1.000.000 fictícios</strong><span>1.000 cotas</span></div>
-      <div class="quota-bar" aria-hidden="true">
-        <span class="quota-shine"></span>${segments.map((segment, index) => `<span class="quota-segment segment-${index}" style="width:${segment.percent}%"><strong>${escapeHtml(segment.label)}</strong><small>${segment.quotas} cotas</small></span>`).join('')}
+      <div class="quota-transformation ${revealAllocation ? 'active' : ''}" aria-hidden="true">
+        <div class="quota-total-block"><span>R$ 1.000.000</span></div>
+        ${revealAllocation ? `<div class="quota-fragment-grid">${fragments}</div><div class="quota-owner-bars">${owners.map(owner => `<span class="quota-owner ${owner.className}" style="height:${owner.height}rem"><strong>${escapeHtml(owner.label)}</strong><small>${owner.quotas}</small></span>`).join('')}</div>` : ''}
       </div>
-      <div class="quota-visual-legend">${segments.map(segment => `<span>${escapeHtml(segment.label)}: ${segment.quotas} cotas</span>`).join('')}</div>
+      <div class="quota-visual-legend"><span>${revealAllocation ? owners.map(owner => `${escapeHtml(owner.label)}: ${owner.quotas} cotas`).join(' · ') : 'Cada grupo visual representa 100 cotas. Calcule como distribuí-las na simulação.'}</span></div>
     </section>
   `;
 }

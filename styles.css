@@ -1159,6 +1159,105 @@ blockquote {
   100% { opacity: 0; transform: translate(0.65rem, -50%) scale(0.9); }
 }
 
+
+.quota-transformation {
+  position: relative;
+  min-height: 7rem;
+  overflow: hidden;
+  border: 2px solid rgba(16, 42, 67, 0.13);
+  border-radius: 1rem;
+  background: #fff7df;
+}
+
+.quota-total-block {
+  position: absolute;
+  inset: 0.8rem;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.8rem;
+  color: #5c3707;
+  background: linear-gradient(145deg, #f6d678, #c98b22 70%, #a96513);
+  box-shadow: inset 0 2px 2px rgba(255,255,255,.55), inset 0 -5px 8px rgba(107,55,8,.35), 0 0.7rem 1.4rem rgba(99,64,10,.18);
+  font-weight: 900;
+}
+
+.quota-total-block::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 20%, rgba(255,255,255,.55) 48%, transparent 72%);
+  transform: translateX(-100%);
+  animation: quota-shine 2.4s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+
+.quota-transformation.active .quota-total-block {
+  animation: quota-total-exit 1.05s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.quota-fragment-grid {
+  position: absolute;
+  inset: 0.9rem;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.35rem;
+}
+
+.quota-fragment-piece {
+  border-radius: 0.35rem;
+  background: linear-gradient(145deg, #f4cf67, #c98b22);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.5), 0 0.25rem 0.5rem rgba(99,64,10,.13);
+  opacity: 0;
+  animation: quota-fragment-life 1.8s cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: calc(0.38s + var(--i) * 0.05s);
+}
+
+.quota-owner-bars {
+  position: absolute;
+  inset: 0.9rem;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+.quota-owner {
+  display: flex;
+  width: 20%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  padding-bottom: 0.45rem;
+  border-radius: 0.55rem;
+  color: white;
+  font-size: 0.78rem;
+  line-height: 1.1;
+  opacity: 0;
+  transform: translateY(0.5rem) scale(0.92);
+  animation: quota-owner-enter 0.42s cubic-bezier(0.23, 1, 0.32, 1) 1.45s both;
+}
+
+.quota-owner small { font-size: 0.68rem; font-weight: 800; }
+.owner-ana { background: linear-gradient(145deg, #52c7bd, #167c80); }
+.owner-bruno { background: linear-gradient(145deg, #6e98cc, #1f4568); animation-delay: 1.55s; }
+.owner-carlos { background: linear-gradient(145deg, #e39263, #c75b26); animation-delay: 1.65s; }
+.owner-available { background: linear-gradient(145deg, #e8c65f, #a96f18); animation-delay: 1.75s; }
+
+@keyframes quota-total-exit {
+  0%, 45% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.96); visibility: hidden; }
+}
+
+@keyframes quota-fragment-life {
+  0% { opacity: 0; transform: translateY(0.4rem) scale(0.88); }
+  25%, 72% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-0.25rem) scale(0.92); visibility: hidden; }
+}
+
+@keyframes quota-owner-enter {
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 @media (max-width: 480px) {
   .assessment-comparison,
   .ledger-table {
@@ -1477,6 +1576,105 @@ blockquote {
   30% { opacity: 1; }
   82% { opacity: 1; transform: translate(0, -50%) scale(1); }
   100% { opacity: 0; transform: translate(0.65rem, -50%) scale(0.9); }
+}
+
+
+.quota-transformation {
+  position: relative;
+  min-height: 7rem;
+  overflow: hidden;
+  border: 2px solid rgba(16, 42, 67, 0.13);
+  border-radius: 1rem;
+  background: #fff7df;
+}
+
+.quota-total-block {
+  position: absolute;
+  inset: 0.8rem;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.8rem;
+  color: #5c3707;
+  background: linear-gradient(145deg, #f6d678, #c98b22 70%, #a96513);
+  box-shadow: inset 0 2px 2px rgba(255,255,255,.55), inset 0 -5px 8px rgba(107,55,8,.35), 0 0.7rem 1.4rem rgba(99,64,10,.18);
+  font-weight: 900;
+}
+
+.quota-total-block::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 20%, rgba(255,255,255,.55) 48%, transparent 72%);
+  transform: translateX(-100%);
+  animation: quota-shine 2.4s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+
+.quota-transformation.active .quota-total-block {
+  animation: quota-total-exit 1.05s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.quota-fragment-grid {
+  position: absolute;
+  inset: 0.9rem;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.35rem;
+}
+
+.quota-fragment-piece {
+  border-radius: 0.35rem;
+  background: linear-gradient(145deg, #f4cf67, #c98b22);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.5), 0 0.25rem 0.5rem rgba(99,64,10,.13);
+  opacity: 0;
+  animation: quota-fragment-life 1.8s cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: calc(0.38s + var(--i) * 0.05s);
+}
+
+.quota-owner-bars {
+  position: absolute;
+  inset: 0.9rem;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+.quota-owner {
+  display: flex;
+  width: 20%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  padding-bottom: 0.45rem;
+  border-radius: 0.55rem;
+  color: white;
+  font-size: 0.78rem;
+  line-height: 1.1;
+  opacity: 0;
+  transform: translateY(0.5rem) scale(0.92);
+  animation: quota-owner-enter 0.42s cubic-bezier(0.23, 1, 0.32, 1) 1.45s both;
+}
+
+.quota-owner small { font-size: 0.68rem; font-weight: 800; }
+.owner-ana { background: linear-gradient(145deg, #52c7bd, #167c80); }
+.owner-bruno { background: linear-gradient(145deg, #6e98cc, #1f4568); animation-delay: 1.55s; }
+.owner-carlos { background: linear-gradient(145deg, #e39263, #c75b26); animation-delay: 1.65s; }
+.owner-available { background: linear-gradient(145deg, #e8c65f, #a96f18); animation-delay: 1.75s; }
+
+@keyframes quota-total-exit {
+  0%, 45% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.96); visibility: hidden; }
+}
+
+@keyframes quota-fragment-life {
+  0% { opacity: 0; transform: translateY(0.4rem) scale(0.88); }
+  25%, 72% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-0.25rem) scale(0.92); visibility: hidden; }
+}
+
+@keyframes quota-owner-enter {
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @media (max-width: 480px) {

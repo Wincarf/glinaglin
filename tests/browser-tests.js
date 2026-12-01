@@ -367,6 +367,22 @@ test('question alternatives include visual emoji cards', async () => {
   mission.cleanup();
 });
 
+test('quota visual transforms from value block to investor groups', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  assert(fixture.querySelector('.quota-transformation .quota-total-block'), 'initial value block missing');
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  assert(fixture.querySelector('.quota-transformation.active'), 'active quota transformation missing');
+  assert(fixture.querySelector('.quota-fragment-grid'), 'quota fragments missing');
+  assert(fixture.querySelector('.quota-owner-bars'), 'investor quota groups missing');
+  harness.cleanup();
+});
+
 test('token option icon looks like a labeled gold coin', async () => {
   const harness = await createMissionHarness('mission-tokenizacao');
   harness.fixture.querySelector('button[name="start-tokenization"]')?.click();
@@ -490,7 +506,7 @@ test('journey progress renders a visual trail with stage nodes', async () => {
 
 test('visual polish hooks exist for Lina and mission scenes', async () => {
   const cota = await createMissionHarness('mission-cota');
-  assert(cota.fixture.querySelector('.quota-shine'), 'missing quota shine effect');
+  assert(cota.fixture.querySelector('.quota-total-block'), 'missing quota value block effect');
   cota.cleanup();
 
   const token = await createMissionHarness('mission-tokenizacao');
@@ -821,7 +837,7 @@ test('cota mission reveals proportional visual segments only after allocation', 
   const { fixture } = harness;
   const initialVisual = fixture.querySelector('.quota-visual');
   assert(initialVisual, 'missing quota visual');
-  assertEqual(initialVisual.querySelectorAll('.quota-unit').length, 10, 'initial quota unit count');
+  assert(initialVisual.querySelector('.quota-total-block'), 'initial quota value block missing');
   assert(!initialVisual.textContent.includes('Ana:'), 'quota visual revealed Ana answer before allocation');
 
   fixture.querySelector('[data-choice-id="1000"]')?.click();
@@ -832,7 +848,7 @@ test('cota mission reveals proportional visual segments only after allocation', 
   fixture.querySelector('button[name="submit-quotas"]')?.click();
 
   const visual = fixture.querySelector('.quota-visual');
-  assertEqual(visual.querySelectorAll('.quota-segment').length, 4, 'quota segment count');
+  assertEqual(visual.querySelectorAll('.quota-owner').length, 4, 'investor quota group count');
   for (const label of ['Ana', 'Bruno', 'Carlos', 'Disponível']) {
     assert(visual.textContent.includes(label), `missing quota segment ${label}`);
   }
