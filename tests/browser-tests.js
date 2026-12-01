@@ -441,6 +441,30 @@ test('back control returns one stage and preserves unsubmitted quota draft', asy
   harness.cleanup();
 });
 
+test('back control moves through assessment questions before leaving diagnostics', async () => {
+  const harness = await createMissionHarness('assessment-pre');
+  const { fixture } = harness;
+  const answerCurrent = () => fixture.querySelector('[data-option-id]')?.click();
+
+  assert(fixture.textContent.includes('Pergunta 1'), 'initial diagnostic question missing');
+  answerCurrent();
+  answerCurrent();
+  answerCurrent();
+  assert(fixture.textContent.includes('Pergunta 4'), 'fourth diagnostic question missing');
+
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assertEqual(harness.getState().stage, 'assessment-pre', 'back left diagnostics instead of previous question');
+  assert(fixture.textContent.includes('Pergunta 3'), 'back did not return to diagnostic question 3');
+
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assert(fixture.textContent.includes('Pergunta 2'), 'back did not return to diagnostic question 2');
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assert(fixture.textContent.includes('Pergunta 1'), 'back did not return to diagnostic question 1');
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assertEqual(harness.getState().stage, 'participant-code', 'back from first diagnostic question did not reach participant code');
+  harness.cleanup();
+});
+
 test('back control is hidden at journey start and review does not duplicate score', async () => {
   const participantHarness = await createMissionHarness('participant-code');
   assert(!participantHarness.fixture.querySelector('button[name="go-back-stage"]'), 'back control visible at participant code');

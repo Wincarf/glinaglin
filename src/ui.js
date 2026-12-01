@@ -409,6 +409,32 @@ export function createHandlers(dispatch, getState = () => null) {
     },
     goBack(draftValues = []) {
       dispatch(state => {
+        const assessmentPhase = state.stage === 'assessment-pre' ? 'pre' : state.stage === 'assessment-post' ? 'post' : null;
+        if (assessmentPhase) {
+          const questions = assessmentQuestionsFor(assessmentPhase);
+          const answeredIds = questions.map(question => question.id).filter(id => state.assessment[assessmentPhase].answers[id]);
+          if (answeredIds.length) {
+            const answers = { ...state.assessment[assessmentPhase].answers };
+            delete answers[answeredIds[answeredIds.length - 1]];
+            return {
+              ...state,
+              assessment: {
+                ...state.assessment,
+                [assessmentPhase]: {
+                  ...state.assessment[assessmentPhase],
+                  answers,
+                  completed: false
+                }
+              },
+              updatedAt: new Date().toISOString(),
+              ui: {
+                ...state.ui,
+                feedback: null,
+                homeConfirmation: false
+              }
+            };
+          }
+        }
         const index = STAGES.indexOf(state.stage);
         if (index <= 1) return state;
         return {
