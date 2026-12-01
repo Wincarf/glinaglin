@@ -137,11 +137,17 @@ function quotaVisual(revealAllocation) {
 }
 
 function tokenTransformScene(started) {
-  const dots = Array.from({ length: 8 }, (_, index) => `<span class="token-dot" style="--i:${index}"></span>`).join('');
+  const quotaChips = Array.from({ length: 4 }, (_, index) => `<span class="quota-chip" style="--i:${index}"></span>`).join('');
+  const emittedTokens = Array.from({ length: 5 }, (_, index) => `<span class="emitted-token" style="--i:${index}"></span>`).join('');
   return `
-    <div class="token-transform ${started ? 'active' : ''}" aria-hidden="true">
+    <div class="token-transform emission-conveyor ${started ? 'active' : ''}" aria-hidden="true">
       <span class="transform-endpoint transform-cotas">cotas</span>
-      <span class="transform-track"><span class="token-beam"></span>${dots}</span>
+      <span class="transform-track conveyor-track">
+        <span class="token-beam"></span>
+        ${quotaChips}
+        <span class="emission-core"><i></i></span>
+        ${emittedTokens}
+      </span>
       <span class="transform-endpoint transform-tokens">tokens</span>
     </div>
   `;

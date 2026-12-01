@@ -367,6 +367,16 @@ test('question alternatives include visual emoji cards', async () => {
   mission.cleanup();
 });
 
+test('tokenization uses an emission conveyor visual', async () => {
+  const harness = await createMissionHarness('mission-tokenizacao');
+  harness.fixture.querySelector('button[name="start-tokenization"]')?.click();
+  assert(harness.fixture.querySelector('.emission-conveyor'), 'emission conveyor missing');
+  assert(harness.fixture.querySelector('.quota-chip'), 'incoming quota chips missing');
+  assert(harness.fixture.querySelector('.emission-core'), 'emission core missing');
+  assert(harness.fixture.querySelector('.emitted-token'), 'emitted tokens missing');
+  harness.cleanup();
+});
+
 test('quota value alternatives use a green money icon', async () => {
   const harness = await createMissionHarness('mission-cota');
   const icon = harness.fixture.querySelector('[data-choice-id="1000"] .option-emoji svg');
@@ -825,7 +835,7 @@ test('tokenizacao mission activates cotas-to-tokens transformation scene', async
   harness.fixture.querySelector('button[name="start-tokenization"]')?.click();
   const scene = harness.fixture.querySelector('.token-transform.active');
   assert(scene, 'missing active token transformation scene');
-  assert(scene.querySelectorAll('.token-dot').length >= 5, 'missing animated token dots');
+  assert(scene.querySelectorAll('.emitted-token').length >= 5, 'missing emitted token visuals');
   harness.cleanup();
 });
 
