@@ -30,6 +30,11 @@ class FacilitatorDocsTest(unittest.TestCase):
         for required in ['antes/depois', 'tempo', 'dificuldade', 'ajuste']:
             self.assertIn(required, content)
 
+    def test_security_notes_cover_static_threat_model_and_headers(self):
+        content = (ROOT / 'docs' / 'security.md').read_text(encoding='utf-8').lower()
+        for required in ['content security policy', 'xss', 'localstorage', 'sem backend', 'frame-ancestors', 'simulação']:
+            self.assertIn(required, content)
+
     def test_ficha_is_anonymous_and_has_required_fields(self):
         content = read_doc('ficha-participante.md')
         for required in ['código p01', 'respostas antes/depois', 'dificuldade observada', 'ajuste feito']:

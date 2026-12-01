@@ -25,8 +25,9 @@ function feedbackFor(state, missionId = null) {
   if (!feedback || (missionId && feedback.missionId !== missionId)) return '';
   const success = feedback.type === 'success';
   const icon = success ? '✓' : '!';
-  const points = feedback.pointsAwarded > 0
-    ? `<span class="point-float" aria-label="${feedback.pointsAwarded} pontos">+${feedback.pointsAwarded}</span>`
+  const pointsAwarded = Number.isInteger(feedback.pointsAwarded) ? feedback.pointsAwarded : 0;
+  const points = pointsAwarded > 0
+    ? `<span class="point-float" aria-label="${pointsAwarded} pontos">+${pointsAwarded}</span>`
     : '';
   return `<div class="feedback ${escapeHtml(feedback.type)}" aria-live="polite"><span class="feedback-icon" aria-hidden="true">${icon}</span><span class="feedback-text">${escapeHtml(feedback.message)}</span>${points}</div>`;
 }
@@ -370,7 +371,7 @@ export function renderTeachBack(state, container, handlers) {
         ${feedbackFor(state, 'risco')}
         <label class="number-field" for="teach-back-text">
           <span>Sua explicação</span>
-          <textarea id="teach-back-text" name="teach-back" rows="5">${escapeHtml(state.teachBack)}</textarea>
+          <textarea id="teach-back-text" name="teach-back" rows="5" maxlength="1000">${escapeHtml(state.teachBack)}</textarea>
         </label>
         <button class="primary" type="button" name="save-teach-back">Concluir e ver relatório</button>
       </div>

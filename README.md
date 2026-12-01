@@ -93,6 +93,10 @@ Os testes usam Python da biblioteca padrão e Google Chrome em modo headless.
 - Tokens, carteiras, registros, personagens e valores são fictícios.
 - O jogo não promete lucro, liquidez, segurança ou propriedade jurídica automática.
 
+## Segurança
+
+O jogo usa CSP estrita, não carrega dependências externas em tempo de execução, valida o estado persistido no navegador e evita primitivas de execução dinâmica. Detalhes, limites e cabeçalhos recomendados estão em [Segurança](docs/security.md).
+
 ## Materiais do facilitador
 
 - [Glossário](docs/facilitador/glossario.md)

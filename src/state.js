@@ -27,7 +27,7 @@ function nowIso() {
 }
 
 function normalizeParticipantCode(code) {
-  const normalized = String(code || '').trim().toUpperCase();
+  const normalized = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20);
   return normalized || 'P01';
 }
 
@@ -138,22 +138,118 @@ export function serializeState(state) {
   return JSON.stringify(state);
 }
 
+function isPlainObject(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+function isStringRecord(value, maxEntries = 100, maxLength = 200) {
+  return isPlainObject(value) &&
+    Object.keys(value).length <= maxEntries &&
+    Object.entries(value).every(([key, item]) =>
+      key.length <= 120 && typeof item === 'string' && item.length <= maxLength
+    );
+}
+
+function isStringArray(value, maxEntries = 100) {
+  return Array.isArray(value) &&
+    value.length <= maxEntries &&
+    value.every(item => typeof item === 'string' && item.length <= 120);
+}
+
+function isAttemptsRecord(value) {
+  return isPlainObject(value) &&
+    Object.keys(value).length <= 100 &&
+    Object.entries(value).every(([key, item]) =>
+      key.length <= 120 && Number.isInteger(item) && item >= 0 && item <= 1000
+    );
+}
+
+
+
+
+function validResumeDrafts(value) {
+  if (value === undefined) return true;
+  if (!isPlainObject(value) || Object.keys(value).length > 20) return false;
+  return Object.entries(value).every(([stage, drafts]) =>
+    STAGES.includes(stage) &&
+    Array.isArray(drafts) &&
+    drafts.length <= 30 &&
+    drafts.every(draft =>
+      isPlainObject(draft) &&
+      typeof draft.key === 'string' && draft.key.length <= 80 &&
+      typeof draft.type === 'string' && draft.type.length <= 30 &&
+      typeof draft.value === 'string' && draft.value.length <= 1000
+    )
+  );
+}
+
+function validUi(value) {
+  if (value === undefined) return true;
+  if (!isPlainObject(value)) return false;
+  if (value.homeConfirmation !== undefined && typeof value.homeConfirmation !== 'boolean') return false;
+  if (value.feedback === undefined || value.feedback === null) return true;
+  const feedback = value.feedback;
+  return isPlainObject(feedback) &&
+    typeof feedback.missionId === 'string' && feedback.missionId.length <= 40 &&
+    ['success', 'error'].includes(feedback.type) &&
+    typeof feedback.message === 'string' && feedback.message.length <= 500 &&
+    (feedback.checkpointId === undefined || (typeof feedback.checkpointId === 'string' && feedback.checkpointId.length <= 80)) &&
+    (feedback.pointsAwarded === undefined || (Number.isInteger(feedback.pointsAwarded) && feedback.pointsAwarded >= 0 && feedback.pointsAwarded <= 1000));
+}
+
+function validScorecard(scorecard) {
+  if (!isPlainObject(scorecard?.missions)) return false;
+  const missionIds = Object.keys(scorecard.missions);
+  if (missionIds.length !== MISSION_CONTENT.length) return false;
+  return MISSION_CONTENT.every(mission => {
+    const missionScore = scorecard.missions[mission.id];
+    if (!isPlainObject(missionScore?.checkpoints)) return false;
+    const checkpointIds = Object.keys(missionScore.checkpoints);
+    if (checkpointIds.length !== mission.checkpoints.length) return false;
+    return mission.checkpoints.every(checkpoint => {
+      const value = missionScore.checkpoints[checkpoint.id];
+      return isPlainObject(value) &&
+        value.points === checkpoint.points &&
+        value.kind === checkpoint.kind &&
+        Number.isInteger(value.awarded) &&
+        value.awarded >= 0 &&
+        value.awarded <= checkpoint.points &&
+        typeof value.completed === 'boolean';
+    });
+  });
+}
+
+function validAssessmentPhase(value) {
+  return isPlainObject(value) &&
+    isStringRecord(value.answers, 20, 80) &&
+    typeof value.completed === 'boolean';
+}
+
 function validStateShape(value) {
   return Boolean(
-    value &&
+    isPlainObject(value) &&
     value.version === 1 &&
     typeof value.participantCode === 'string' &&
+    value.participantCode.length <= 20 &&
     STAGES.includes(value.stage) &&
-    value.assessment?.pre?.answers &&
-    value.assessment?.post?.answers &&
-    value.scorecard?.missions &&
-    value.firstAnswers &&
-    value.finalAnswers &&
-    value.missionProgress
+    validAssessmentPhase(value.assessment?.pre) &&
+    validAssessmentPhase(value.assessment?.post) &&
+    validScorecard(value.scorecard) &&
+    isPlainObject(value.firstAnswers) &&
+    isPlainObject(value.finalAnswers) &&
+    isAttemptsRecord(value.attempts || {}) &&
+    typeof value.teachBack === 'string' &&
+    value.teachBack.length <= 1000 &&
+    isStringArray(value.missionProgress?.completedCheckpoints) &&
+    isStringArray(value.missionProgress?.completedMissions, 10) &&
+    validUi(value.ui) &&
+    (value.resumeStage === undefined || value.resumeStage === null || STAGES.includes(value.resumeStage)) &&
+    validResumeDrafts(value.resumeDrafts)
   );
 }
 
 export function restoreState(serialized) {
+  if (typeof serialized !== 'string' || serialized.length > 100000) return null;
   try {
     const parsed = JSON.parse(serialized);
     return validStateShape(parsed) ? parsed : null;
