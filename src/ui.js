@@ -4,9 +4,11 @@ import {
   SIMULATION_NOTICE
 } from './content.js';
 import { validateQuotaAllocation, validateWalletDistribution } from './rules.js';
+import { getTotalScore } from './scoring.js';
 import { buildExportPayload } from './results.js';
 import { renderMission, renderTeachBack } from './ui-missions.js';
 import { renderReport } from './ui-report.js';
+import { isSoundEnabled, playSound, toggleSound as toggleSoundPreference } from './audio.js';
 import {
   advanceStage as advanceStateStage,
   answerAssessment as answerAssessmentState,
@@ -15,7 +17,8 @@ import {
   completeCheckpoint as completeCheckpointState,
   resetGame,
   setParticipantCode as setParticipantCodeState,
-  startSession as startSessionState
+  startSession as startSessionState,
+  STAGES
 } from './state.js';
 
 function escapeHtml(value) {
@@ -44,15 +47,22 @@ function shell(content, pose = 'lina-explicando.png', alt = 'Lina orientando a p
   `;
 }
 
-function renderWelcome(root, handlers) {
+function renderWelcome(root, state, handlers) {
+  const resumeButton = state.resumeStage
+    ? '<button class="secondary" type="button" name="continue-saved-game">Continuar partida</button>'
+    : '';
   root.innerHTML = shell(`
     <p class="eyebrow">Simulação educativa fictícia</p>
     <h1>Glina Glin</h1>
     <p class="lead">Aprenda cota, tokenização, carteira, registro e risco organizando uma operação fictícia de investimento imobiliário.</p>
     <p class="notice">${SIMULATION_NOTICE}</p>
-    <button class="primary" type="button" name="start">Começar</button>
+    <div class="welcome-actions">
+      ${resumeButton}
+      <button class="primary" type="button" name="start">${state.resumeStage ? 'Nova partida' : 'Começar'}</button>
+    </div>
   `, 'lina-ola.png', 'Lina acenando');
-  root.querySelector('button[name="start"]')?.addEventListener('click', () => handlers.startSession?.());
+  root.querySelector('button[name="start"]')?.addEventListener('click', () => handlers.startNewGame?.());
+  root.querySelector('button[name="continue-saved-game"]')?.addEventListener('click', () => handlers.continueSavedGame?.());
 }
 
 function renderParticipantCode(root, state, handlers) {
@@ -143,11 +153,158 @@ function renderPlaceholder(root, state) {
   `, 'lina-bracos-cruzados.png', 'Lina confiante');
 }
 
+const STAGE_PROGRESS_LABELS = {
+  welcome: 'início',
+  'participant-code': 'código do participante',
+  'assessment-pre': 'diagnóstico inicial',
+  briefing: 'apresentação da operação',
+  'mission-cota': 'missão de cota',
+  'mission-tokenizacao': 'missão de tokenização',
+  'mission-carteira': 'missão de carteira',
+  'mission-registro': 'missão de registro',
+  'mission-risco': 'missão de risco',
+  'assessment-post': 'diagnóstico final',
+  'teach-back': 'reflexão final',
+  report: 'relatório final'
+};
+
+const JOURNEY_NODES = [
+  { label: 'Início', stages: ['welcome', 'participant-code'] },
+  { label: 'Diagnóstico', stages: ['assessment-pre'] },
+  { label: 'Cota', stages: ['briefing', 'mission-cota'] },
+  { label: 'Tokens', stages: ['mission-tokenizacao'] },
+  { label: 'Carteiras', stages: ['mission-carteira'] },
+  { label: 'Registro', stages: ['mission-registro'] },
+  { label: 'Risco', stages: ['mission-risco'] },
+  { label: 'Final', stages: ['assessment-post', 'teach-back', 'report'] }
+];
+
+function journeyProgressMarkup(state) {
+  const stageIndex = Math.max(0, STAGES.indexOf(state.stage));
+  const percent = Math.round((stageIndex / (STAGES.length - 1)) * 100);
+  const label = STAGE_PROGRESS_LABELS[state.stage] || 'etapa atual';
+  const currentNodeIndex = Math.max(0, JOURNEY_NODES.findIndex(node => node.stages.includes(state.stage)));
+  const nodes = JOURNEY_NODES.map((node, index) => {
+    const status = index < currentNodeIndex ? 'done' : index === currentNodeIndex ? 'current' : 'upcoming';
+    return `<span class="journey-node ${status}"><i aria-hidden="true"></i><span>${escapeHtml(node.label)}</span></span>`;
+  }).join('');
+  return `
+    <div class="journey-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-valuetext="${percent}% concluído, ${escapeHtml(label)}">
+      <div class="journey-progress-copy">
+        <span>Progresso da jornada</span>
+        <strong>${percent}%</strong>
+      </div>
+      <div class="journey-progress-track" aria-hidden="true"><span style="width: ${percent}%"></span></div>
+      <div class="journey-trail" aria-hidden="true">${nodes}</div>
+      <span class="journey-progress-stage">${escapeHtml(label)}</span>
+    </div>
+  `;
+}
+
+function appendJourneyProgress(root, state) {
+  root.insertAdjacentHTML('afterbegin', journeyProgressMarkup(state));
+}
+
+function appendGlobalControls(root, state, handlers) {
+  const enabled = isSoundEnabled();
+  const wrapper = document.createElement('div');
+  wrapper.className = 'global-controls';
+  const backButton = STAGES.indexOf(state.stage) > 1
+    ? '<button class="back-button" type="button" name="go-back-stage">Voltar</button>'
+    : '';
+  const homeButton = state.stage !== 'welcome'
+    ? '<button class="home-button" type="button" name="open-home-confirmation">Tela inicial</button>'
+    : '';
+  const confirmation = state.ui?.homeConfirmation
+    ? `<div class="home-confirmation" role="dialog" aria-label="Confirmar retorno à tela inicial">
+        <strong>Voltar à tela inicial?</strong>
+        <p>Seu progresso ficará salvo e você poderá continuar depois.</p>
+        <div class="home-confirmation-actions">
+          <button class="secondary" type="button" name="cancel-home">Continuar jogando</button>
+          <button class="primary" type="button" name="confirm-home">Voltar ao início</button>
+        </div>
+      </div>`
+    : '';
+  wrapper.innerHTML = `
+    <div class="control-buttons">
+      ${backButton}
+      ${homeButton}
+      <button class="sound-toggle" type="button" aria-pressed="${enabled}" aria-label="${enabled ? 'Desligar som' : 'Ligar som'}">${enabled ? 'Som ligado' : 'Som desligado'}</button>
+    </div>
+    ${confirmation}
+  `;
+  root.appendChild(wrapper);
+  wrapper.querySelector('.sound-toggle')?.addEventListener('click', () => handlers.toggleSound?.());
+  wrapper.querySelector('button[name="go-back-stage"]')?.addEventListener('click', () => handlers.goBack?.(captureEditableValues(root)));
+  wrapper.querySelector('button[name="open-home-confirmation"]')?.addEventListener('click', () => handlers.requestHomeConfirmation?.());
+  wrapper.querySelector('button[name="cancel-home"]')?.addEventListener('click', () => handlers.cancelHomeConfirmation?.());
+  wrapper.querySelector('button[name="confirm-home"]')?.addEventListener('click', () => handlers.confirmHome?.(captureEditableValues(root)));
+
+  if (!root.dataset.clickSoundBound) {
+    root.addEventListener('click', event => {
+      const button = event.target.closest?.('button');
+      if (button && !button.classList.contains('sound-toggle')) {
+        playSound('click');
+      }
+    });
+    root.dataset.clickSoundBound = 'true';
+  }
+}
+
+function captureEditableValues(root) {
+  return [...root.querySelectorAll('input, textarea')]
+    .map(control => ({
+      key: control.name || control.id,
+      type: control.type || control.tagName.toLowerCase(),
+      value: control.value
+    }))
+    .filter(control => control.key);
+}
+
+function restoreEditableValues(root, snapshot) {
+  const controls = [...root.querySelectorAll('input, textarea')];
+  for (const saved of snapshot) {
+    const control = controls.find(item => (item.name || item.id) === saved.key && (item.type || item.tagName.toLowerCase()) === saved.type);
+    if (control && control.value !== saved.value) {
+      control.value = saved.value;
+      control.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+}
+
+function draftValuesFromObject(values) {
+  return Object.entries(values).map(([key, value]) => ({
+    key,
+    type: 'number',
+    value: String(value ?? '')
+  }));
+}
+
+function withResumeDraft(state, stage, values) {
+  return {
+    ...state,
+    resumeDrafts: {
+      ...(state.resumeDrafts || {}),
+      [stage]: draftValuesFromObject(values)
+    }
+  };
+}
+
+function withoutResumeDraft(state, stage) {
+  if (!state.resumeDrafts?.[stage]) return state;
+  const resumeDrafts = { ...state.resumeDrafts };
+  delete resumeDrafts[stage];
+  return { ...state, resumeDrafts };
+}
+
 export function renderApp(state, root, handlers) {
   if (!root) return;
 
+  const previousStage = root.dataset.renderStage;
+  const editableValues = captureEditableValues(root);
+
   if (state.stage === 'welcome') {
-    renderWelcome(root, handlers);
+    renderWelcome(root, state, handlers);
   } else if (state.stage === 'participant-code') {
     renderParticipantCode(root, state, handlers);
   } else if (state.stage === 'assessment-pre') {
@@ -165,6 +322,15 @@ export function renderApp(state, root, handlers) {
   } else {
     renderPlaceholder(root, state);
   }
+
+  if (previousStage === state.stage) {
+    restoreEditableValues(root, editableValues);
+  } else {
+    restoreEditableValues(root, state.resumeDrafts?.[state.stage] || []);
+  }
+  appendJourneyProgress(root, state);
+  appendGlobalControls(root, state, handlers);
+  root.dataset.renderStage = state.stage;
 }
 
 function findChoiceDefinition(missionId, checkpointId) {
@@ -190,12 +356,12 @@ function findChoiceDefinition(missionId, checkpointId) {
   return null;
 }
 
-function withFeedback(state, missionId, type, message) {
+function withFeedback(state, missionId, type, message, extra = {}) {
   return {
     ...state,
     ui: {
       ...state.ui,
-      feedback: { missionId, type, message }
+      feedback: { missionId, type, message, ...extra }
     }
   };
 }
@@ -213,6 +379,7 @@ function clearFeedback(state) {
 function completeWithFeedback(state, missionId, checkpointId, outcome, answerSnapshot, messages) {
   const key = `${missionId}.${checkpointId}`;
   const firstAttempt = !state.attempts[key];
+  const scoreBefore = getTotalScore(state.scorecard);
   const next = completeCheckpointState(
     state,
     missionId,
@@ -220,13 +387,138 @@ function completeWithFeedback(state, missionId, checkpointId, outcome, answerSna
     { ...outcome, firstAttempt },
     answerSnapshot
   );
-  return withFeedback(next, missionId, outcome.correct ? 'success' : 'error', outcome.correct ? messages.correct : messages.incorrect);
+  const pointsAwarded = getTotalScore(next.scorecard) - scoreBefore;
+  return withFeedback(
+    next,
+    missionId,
+    outcome.correct ? 'success' : 'error',
+    outcome.correct ? messages.correct : messages.incorrect,
+    { pointsAwarded, checkpointId }
+  );
 }
 
 export function createHandlers(dispatch, getState = () => null) {
+  function playMissionOutcome(missionId, wasComplete, fallbackSound) {
+    const isComplete = Boolean(getState()?.missionProgress.completedMissions.includes(missionId));
+    playSound(isComplete && !wasComplete ? 'complete' : fallbackSound);
+  }
+
   return {
     startSession() {
       dispatch(state => startSessionState(state, new Date().toISOString()));
+    },
+    startNewGame() {
+      clearStoredState();
+      dispatch(() => startSessionState(resetGame(), new Date().toISOString()));
+    },
+    continueSavedGame() {
+      dispatch(state => {
+        if (!state.resumeStage) {
+          return startSessionState(resetGame(), new Date().toISOString());
+        }
+        return {
+          ...state,
+          stage: state.resumeStage,
+          resumeStage: null,
+          updatedAt: new Date().toISOString(),
+          ui: {
+            ...state.ui,
+            feedback: null,
+            homeConfirmation: false
+          }
+        };
+      });
+    },
+    goBack(draftValues = []) {
+      dispatch(state => {
+        const assessmentPhase = state.stage === 'assessment-pre' ? 'pre' : state.stage === 'assessment-post' ? 'post' : null;
+        if (assessmentPhase && !state.assessment[assessmentPhase].completed) {
+          const questions = assessmentQuestionsFor(assessmentPhase);
+          const answeredIds = questions.map(question => question.id).filter(id => state.assessment[assessmentPhase].answers[id]);
+          if (answeredIds.length) {
+            const answers = { ...state.assessment[assessmentPhase].answers };
+            delete answers[answeredIds[answeredIds.length - 1]];
+            return {
+              ...state,
+              assessment: {
+                ...state.assessment,
+                [assessmentPhase]: {
+                  ...state.assessment[assessmentPhase],
+                  answers,
+                  completed: false
+                }
+              },
+              updatedAt: new Date().toISOString(),
+              ui: {
+                ...state.ui,
+                feedback: null,
+                homeConfirmation: false
+              }
+            };
+          }
+        }
+        const index = STAGES.indexOf(state.stage);
+        if (index <= 1) return state;
+        return {
+          ...state,
+          stage: STAGES[index - 1],
+          resumeDrafts: {
+            ...(state.resumeDrafts || {}),
+            ...(draftValues.length ? { [state.stage]: draftValues } : {})
+          },
+          updatedAt: new Date().toISOString(),
+          ui: {
+            ...state.ui,
+            feedback: null,
+            homeConfirmation: false
+          }
+        };
+      });
+    },
+    requestHomeConfirmation() {
+      dispatch(state => ({
+        ...state,
+        ui: {
+          ...state.ui,
+          homeConfirmation: true
+        }
+      }));
+    },
+    cancelHomeConfirmation() {
+      dispatch(state => ({
+        ...state,
+        ui: {
+          ...state.ui,
+          homeConfirmation: false
+        }
+      }));
+    },
+    confirmHome(draftValues = []) {
+      dispatch(state => ({
+        ...state,
+        stage: 'welcome',
+        resumeStage: state.stage === 'welcome' ? state.resumeStage : state.stage,
+        resumeDrafts: {
+          ...(state.resumeDrafts || {}),
+          ...(draftValues.length ? { [state.stage]: draftValues } : {})
+        },
+        updatedAt: new Date().toISOString(),
+        ui: {
+          ...state.ui,
+          homeConfirmation: false
+        }
+      }));
+    },
+    toggleSound() {
+      const enabled = toggleSoundPreference();
+      if (enabled) playSound('click');
+      dispatch(state => ({
+        ...state,
+        ui: {
+          ...state.ui,
+          soundEnabled: enabled
+        }
+      }));
     },
     setParticipantCode(code) {
       dispatch(state => setParticipantCodeState(state, code));
@@ -241,9 +533,11 @@ export function createHandlers(dispatch, getState = () => null) {
       dispatch(state => clearFeedback(advanceStateStage(state)));
     },
     submitChoice(missionId, checkpointId, choiceId) {
+      const wasComplete = Boolean(getState()?.missionProgress.completedMissions.includes(missionId));
+      let correct = false;
       dispatch(state => {
         const definition = findChoiceDefinition(missionId, checkpointId);
-        const correct = definition?.correctOptionId === choiceId;
+        correct = definition?.correctOptionId === choiceId;
         return completeWithFeedback(
           state,
           missionId,
@@ -256,12 +550,16 @@ export function createHandlers(dispatch, getState = () => null) {
           }
         );
       });
+      playMissionOutcome(missionId, wasComplete, correct ? 'success' : 'error');
     },
     submitQuotaAllocation(values) {
+      const wasComplete = Boolean(getState()?.missionProgress.completedMissions.includes('cota'));
+      let valid = false;
       dispatch(state => {
         const validation = validateQuotaAllocation(values);
+        valid = validation.valid;
         const incorrect = Object.values(validation.errors).join(' ') || 'Confira as quantidades informadas.';
-        return completeWithFeedback(
+        const completed = completeWithFeedback(
           state,
           'cota',
           'quota-allocation',
@@ -272,11 +570,17 @@ export function createHandlers(dispatch, getState = () => null) {
             incorrect
           }
         );
+        return withResumeDraft(completed, 'mission-cota', values);
       });
+      playMissionOutcome('cota', wasComplete, valid ? 'success' : 'error');
     },
     submitWalletDistribution(values) {
+      const wasComplete = Boolean(getState()?.missionProgress.completedMissions.includes('carteira'));
+      let valid = false;
       dispatch(state => {
         const validation = validateWalletDistribution(values);
+        valid = validation.valid;
+        const scoreBefore = getTotalScore(state.scorecard);
         const numeric = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Number(value)]));
         const checkpoints = [
           ['wallet-ana', numeric.ana === 100],
@@ -295,14 +599,19 @@ export function createHandlers(dispatch, getState = () => null) {
             { values }
           );
         }
+        if (!validation.valid && !wasComplete) {
+          next.missionProgress.completedMissions = next.missionProgress.completedMissions.filter(id => id !== 'carteira');
+        }
         const incorrect = Object.values(validation.errors).join(' ') || 'Confira as quantidades informadas.';
-        return withFeedback(
+        return withResumeDraft(withFeedback(
           next,
           'carteira',
           validation.valid ? 'success' : 'error',
-          validation.valid ? 'Muito bem! Cada investidor recebeu a quantidade correspondente à sua participação na simulação.' : incorrect
-        );
+          validation.valid ? 'Muito bem! Cada investidor recebeu a quantidade correspondente à sua participação na simulação.' : incorrect,
+          { pointsAwarded: getTotalScore(next.scorecard) - scoreBefore }
+        ), 'mission-carteira', values);
       });
+      playMissionOutcome('carteira', wasComplete, valid ? 'wallet' : 'error');
     },
     inspectLedger() {
       dispatch(state => completeWithFeedback(
@@ -313,6 +622,7 @@ export function createHandlers(dispatch, getState = () => null) {
         { inspected: true },
         { correct: 'Registro consultado. Compare as movimentações com o saldo atual de Bruno.', incorrect: '' }
       ));
+      playSound('success');
     },
     startTokenization() {
       dispatch(state => completeWithFeedback(
@@ -323,8 +633,10 @@ export function createHandlers(dispatch, getState = () => null) {
         { tokenized: true },
         { correct: 'Simulação concluída: 1.000 cotas foram representadas por 1.000 tokens.', incorrect: '' }
       ));
+      playSound('tokenize');
     },
     saveTeachBack(text) {
+      const wasComplete = Boolean(getState()?.missionProgress.completedMissions.includes('risco'));
       dispatch(state => {
         const trimmed = String(text || '').trim();
         if (!trimmed) {
@@ -345,8 +657,11 @@ export function createHandlers(dispatch, getState = () => null) {
         next.stage = 'report';
         next.completedAt = next.completedAt || new Date().toISOString();
         next.updatedAt = new Date().toISOString();
-        return clearFeedback(next);
+        return clearFeedback(withoutResumeDraft(next, 'teach-back'));
       });
+      if (getState()?.stage === 'report') {
+        playMissionOutcome('risco', wasComplete, 'success');
+      }
     },
     copyResult() {
       const state = getState();

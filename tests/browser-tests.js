@@ -228,6 +228,51 @@ test('keyboard focus styling exists', async () => {
   assert(css.includes(':focus-visible'), 'missing :focus-visible rule');
 });
 
+test('sound toggle exists with pressed state and changes label', async () => {
+  const { createGameState } = await import('/src/state.js');
+  const { renderApp, createHandlers } = await import('/src/ui.js');
+  const fixture = document.createElement('div');
+  document.body.appendChild(fixture);
+  let state = createGameState();
+  const dispatch = update => {
+    state = update(state);
+    renderApp(state, fixture, handlers);
+  };
+  const handlers = createHandlers(dispatch, () => state);
+  renderApp(state, fixture, handlers);
+
+  const toggle = fixture.querySelector('.sound-toggle');
+  assert(toggle, 'missing sound toggle');
+  assert(toggle.hasAttribute('aria-pressed'), 'sound toggle missing aria-pressed');
+  const beforePressed = toggle.getAttribute('aria-pressed');
+  const beforeLabel = toggle.textContent;
+  toggle.click();
+  await nextTick();
+  const after = fixture.querySelector('.sound-toggle');
+  assert(after.getAttribute('aria-pressed') !== beforePressed, 'sound pressed state did not change');
+  assert(after.textContent !== beforeLabel, 'sound label did not change');
+  fixture.remove();
+});
+
+test('audio preference can be disabled and playback fails safe', async () => {
+  const audio = await import('/src/audio.js');
+  audio.setSoundEnabled(false);
+  assertEqual(audio.isSoundEnabled(), false, 'sound preference was not disabled');
+  let threw = false;
+  try {
+    audio.playSound('success');
+  } catch {
+    threw = true;
+  }
+  assert(!threw, 'muted playback threw');
+  audio.setSoundEnabled(true);
+});
+
+test('sound toggle styles exist', async () => {
+  const css = await (await fetch('/styles.css')).text();
+  assert(css.includes('.sound-toggle'), 'missing sound toggle styles');
+});
+
 async function createMissionHarness(stage, customize = state => state) {
   const stateModule = await import('/src/state.js');
   const uiModule = await import('/src/ui.js');
@@ -256,6 +301,353 @@ function setInput(fixture, name, value) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+test('sound toggle preserves unsubmitted numeric input values', async () => {
+  const harness = await createMissionHarness('mission-carteira');
+  const { fixture } = harness;
+  setInput(fixture, 'ana', 111);
+  setInput(fixture, 'bruno', 222);
+  fixture.querySelector('.sound-toggle')?.click();
+  await nextTick();
+  assertEqual(fixture.querySelector('[name="ana"]')?.value, '111', 'sound toggle cleared Ana input');
+  assertEqual(fixture.querySelector('[name="bruno"]')?.value, '222', 'sound toggle cleared Bruno input');
+  assertEqual(fixture.querySelector('#wallet-remaining')?.textContent, '667', 'sound toggle left stale wallet remaining balance');
+  harness.cleanup();
+});
+
+test('carteira operation step stays pending when only the total is correct', async () => {
+  const harness = await createMissionHarness('mission-carteira');
+  const { fixture } = harness;
+  setInput(fixture, 'ana', 150);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 250);
+  fixture.querySelector('button[name="submit-wallets"]')?.click();
+  const walletStep = [...fixture.querySelectorAll('.operation-step')].find(step => step.textContent.includes('Carteiras'));
+  assert(walletStep, 'missing wallet operation step');
+  assert(!walletStep.classList.contains('active'), 'wallet step activated without correct investor distribution');
+  harness.cleanup();
+});
+
+test('partially correct wallet error still shows awarded points', async () => {
+  const harness = await createMissionHarness('mission-carteira');
+  const { fixture } = harness;
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 250);
+  fixture.querySelector('button[name="submit-wallets"]')?.click();
+  const points = fixture.querySelector('.feedback.error .point-float');
+  assert(points, 'missing floating points for partially correct wallet error');
+  assert(points.textContent.includes('+100'), 'partially correct wallet error did not show +100');
+  harness.cleanup();
+});
+
+test('operation strip exposes completed and pending states to assistive technology', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  const active = fixture.querySelector('.operation-step.active .operation-step-status');
+  const pending = [...fixture.querySelectorAll('.operation-step:not(.active) .operation-step-status')][0];
+  assert(active?.textContent.toLowerCase().includes('conclu'), 'active operation step lacks accessible completed state');
+  assert(pending?.textContent.toLowerCase().includes('pendente'), 'pending operation step lacks accessible pending state');
+  harness.cleanup();
+});
+
+test('mission completion plays the distinct completion sound', async () => {
+  const audio = await import('/src/audio.js');
+  const originalContext = window.AudioContext;
+  window.__capturedFrequencies = [];
+  const frequencies = window.__capturedFrequencies;
+  class FakeAudioContext {
+    constructor() {
+      this.currentTime = 0;
+      this.state = 'running';
+      this.destination = {};
+    }
+    createOscillator() {
+      return {
+        type: 'sine',
+        frequency: { setValueAtTime: value => window.__capturedFrequencies.push(value) },
+        connect() {},
+        start() {},
+        stop() {}
+      };
+    }
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {}
+        },
+        connect() {}
+      };
+    }
+    resume() { return Promise.resolve(); }
+  }
+  window.AudioContext = FakeAudioContext;
+  audio.setSoundEnabled(true);
+
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  frequencies.length = 0;
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  assert(frequencies.includes(1318.51), 'mission completion did not use distinct completion sound');
+  harness.cleanup();
+  window.AudioContext = originalContext;
+});
+
+test('invalid wallet distribution does not complete or celebrate the mission', async () => {
+  const frequencies = window.__capturedFrequencies || [];
+  const harness = await createMissionHarness('mission-carteira');
+  const { fixture } = harness;
+  const submit = (ana, bruno, carlos) => {
+    setInput(fixture, 'ana', ana);
+    setInput(fixture, 'bruno', bruno);
+    setInput(fixture, 'carlos', carlos);
+    fixture.querySelector('button[name="submit-wallets"]')?.click();
+  };
+
+  submit(100, 0, 0);
+  submit(0, 200, 0);
+  submit(0, 0, 300);
+  frequencies.length = 0;
+  submit(150, 150, 300);
+
+  assert(!harness.getState().missionProgress.completedMissions.includes('carteira'), 'invalid accumulated distribution completed wallet mission');
+  assert(!frequencies.includes(1318.51), 'invalid distribution played mission completion sound');
+
+  frequencies.length = 0;
+  submit(100, 200, 300);
+  assert(harness.getState().missionProgress.completedMissions.includes('carteira'), 'valid distribution did not complete wallet mission');
+  assert(frequencies.includes(1318.51), 'valid completion did not play mission completion sound');
+  harness.cleanup();
+});
+
+test('journey progress renders a visual trail with stage nodes', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const nodes = [...harness.fixture.querySelectorAll('.journey-node')];
+  assertEqual(nodes.length, 8, 'journey trail node count');
+  assert(nodes.some(node => node.classList.contains('current') && node.textContent.toLowerCase().includes('cota')), 'current cota node missing');
+  assert(nodes.some(node => node.classList.contains('done')), 'completed trail node missing');
+  harness.cleanup();
+});
+
+test('visual polish hooks exist for Lina and mission scenes', async () => {
+  const cota = await createMissionHarness('mission-cota');
+  assert(cota.fixture.querySelector('.quota-shine'), 'missing quota shine effect');
+  cota.cleanup();
+
+  const token = await createMissionHarness('mission-tokenizacao');
+  token.fixture.querySelector('button[name="start-tokenization"]')?.click();
+  assert(token.fixture.querySelector('.token-beam'), 'missing token emission beam');
+  token.cleanup();
+
+  const ledger = await createMissionHarness('mission-registro');
+  ledger.fixture.querySelector('button[name="inspect-ledger"]')?.click();
+  assert(ledger.fixture.querySelector('.ledger-highlight.ledger-scan'), 'missing ledger scan effect');
+  ledger.cleanup();
+
+  const css = await (await fetch('/styles.css')).text();
+  assert(css.includes('lina-enter'), 'missing Lina transition animation');
+  assert(css.includes('cubic-bezier(0.23, 1, 0.32, 1)'), 'missing open-design easing');
+});
+
+test('sound palette exposes mission completion identity', async () => {
+  const audio = await import('/src/audio.js');
+  assert(typeof audio.getSoundPalette === 'function', 'missing sound palette inspection');
+  for (const name of ['click', 'success', 'error', 'tokenize', 'wallet', 'complete']) {
+    assert(audio.getSoundPalette().includes(name), `missing sound identity ${name}`);
+  }
+});
+
+test('journey progress bar reflects current stage and final completion', async () => {
+  const missionHarness = await createMissionHarness('mission-cota');
+  const progress = missionHarness.fixture.querySelector('.journey-progress[role="progressbar"]');
+  assert(progress, 'missing journey progress bar');
+  assertEqual(progress.getAttribute('aria-valuemin'), '0', 'journey progress minimum');
+  assertEqual(progress.getAttribute('aria-valuemax'), '100', 'journey progress maximum');
+  assertEqual(progress.getAttribute('aria-valuenow'), '36', 'mission-cota journey progress');
+  assert(progress.textContent.includes('Progresso da jornada'), 'journey progress missing label');
+  missionHarness.cleanup();
+
+  const reportHarness = await createMissionHarness('report');
+  const finalProgress = reportHarness.fixture.querySelector('.journey-progress[role="progressbar"]');
+  assertEqual(finalProgress?.getAttribute('aria-valuenow'), '100', 'report journey progress');
+  reportHarness.cleanup();
+});
+
+test('home control asks confirmation and preserves the resume point', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 111);
+  setInput(fixture, 'bruno', 222);
+  const homeButton = fixture.querySelector('button[name="open-home-confirmation"]');
+  assert(homeButton, 'missing home control');
+  homeButton.click();
+  assert(fixture.querySelector('.home-confirmation'), 'missing home confirmation');
+  fixture.querySelector('button[name="cancel-home"]')?.click();
+  assert(!fixture.querySelector('.home-confirmation'), 'home confirmation did not close');
+  assertEqual(harness.getState().stage, 'mission-cota', 'cancel changed the current stage');
+
+  fixture.querySelector('button[name="open-home-confirmation"]')?.click();
+  fixture.querySelector('button[name="confirm-home"]')?.click();
+  assertEqual(harness.getState().stage, 'welcome', 'confirm did not return to welcome');
+  assertEqual(harness.getState().resumeStage, 'mission-cota', 'resume point was not preserved');
+  const resumeButton = fixture.querySelector('button[name="continue-saved-game"]');
+  assert(resumeButton, 'missing continue saved game control');
+  resumeButton.click();
+  assertEqual(harness.getState().stage, 'mission-cota', 'continue did not restore mission stage');
+  assert(!harness.getState().resumeStage, 'resume point was not cleared');
+  assertEqual(fixture.querySelector('[name="ana"]')?.value, '111', 'unsubmitted Ana quota was not preserved');
+  assertEqual(fixture.querySelector('[name="bruno"]')?.value, '222', 'unsubmitted Bruno quota was not preserved');
+  harness.cleanup();
+});
+
+test('validated quota values replace paused drafts after reload', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 111);
+  fixture.querySelector('button[name="open-home-confirmation"]')?.click();
+  fixture.querySelector('button[name="confirm-home"]')?.click();
+  fixture.querySelector('button[name="continue-saved-game"]')?.click();
+
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  assert(fixture.querySelector('.feedback.success'), 'corrected quota allocation was not accepted');
+
+  const reloaded = await createMissionHarness('mission-cota', () => harness.getState());
+  assertEqual(reloaded.fixture.querySelector('[name="ana"]')?.value, '100', 'stale paused draft overrode validated Ana quota');
+  assertEqual(reloaded.fixture.querySelector('[name="bruno"]')?.value, '200', 'stale paused draft overrode validated Bruno quota');
+  reloaded.cleanup();
+  harness.cleanup();
+});
+
+test('back control returns one stage and preserves unsubmitted quota draft', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 111);
+
+  const backButton = fixture.querySelector('button[name="go-back-stage"]');
+  assert(backButton, 'missing back control');
+  backButton.click();
+  assertEqual(harness.getState().stage, 'briefing', 'back did not return to briefing');
+  assert(harness.getState().resumeDrafts?.['mission-cota']?.some(control => control.key === 'ana' && control.value === '111'), 'quota draft was not saved before going back');
+
+  fixture.querySelector('button[name="accept-mission"]')?.click();
+  assertEqual(harness.getState().stage, 'mission-cota', 'accept mission did not return to cota');
+  assertEqual(fixture.querySelector('[name="ana"]')?.value, '111', 'quota draft was not restored after returning forward');
+  harness.cleanup();
+});
+
+test('back control moves through assessment questions before leaving diagnostics', async () => {
+  const harness = await createMissionHarness('assessment-pre');
+  const { fixture } = harness;
+  const answerCurrent = () => fixture.querySelector('[data-option-id]')?.click();
+
+  assert(fixture.textContent.includes('Pergunta 1'), 'initial diagnostic question missing');
+  answerCurrent();
+  answerCurrent();
+  answerCurrent();
+  assert(fixture.textContent.includes('Pergunta 4'), 'fourth diagnostic question missing');
+
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assertEqual(harness.getState().stage, 'assessment-pre', 'back left diagnostics instead of previous question');
+  assert(fixture.textContent.includes('Pergunta 3'), 'back did not return to diagnostic question 3');
+
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assert(fixture.textContent.includes('Pergunta 2'), 'back did not return to diagnostic question 2');
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assert(fixture.textContent.includes('Pergunta 1'), 'back did not return to diagnostic question 1');
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assertEqual(harness.getState().stage, 'participant-code', 'back from first diagnostic question did not reach participant code');
+  harness.cleanup();
+});
+
+test('completed initial diagnostic stays locked when reviewed after missions start', async () => {
+  const harness = await createMissionHarness('assessment-pre');
+  const { fixture } = harness;
+  for (let index = 0; index < 5; index += 1) {
+    fixture.querySelector('[data-option-id]')?.click();
+  }
+  fixture.querySelector('button[name="complete-assessment"]')?.click();
+  assertEqual(harness.getState().stage, 'briefing', 'completed diagnostic did not reach briefing');
+
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assertEqual(harness.getState().stage, 'assessment-pre', 'back from briefing did not review diagnostic');
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assertEqual(harness.getState().stage, 'participant-code', 'back from completed diagnostic did not leave diagnostics');
+  assertEqual(Object.keys(harness.getState().assessment.pre.answers).length, 5, 'completed pre-diagnostic answers were erased');
+  harness.cleanup();
+});
+
+test('back control is hidden at journey start and review does not duplicate score', async () => {
+  const participantHarness = await createMissionHarness('participant-code');
+  assert(!participantHarness.fixture.querySelector('button[name="go-back-stage"]'), 'back control visible at participant code');
+  participantHarness.cleanup();
+
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  const scoreFor = () => Object.values(harness.getState().scorecard.missions.cota.checkpoints).reduce((sum, checkpoint) => sum + checkpoint.awarded, 0);
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  assertEqual(scoreFor(), 50, 'initial correct answer did not score');
+
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  fixture.querySelector('button[name="accept-mission"]')?.click();
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  assertEqual(scoreFor(), 50, 'reviewing a completed checkpoint duplicated score');
+  harness.cleanup();
+});
+
+test('returning from report does not resurrect an older teach-back draft', async () => {
+  const harness = await createMissionHarness('teach-back');
+  const { fixture } = harness;
+  harness.handlers.goBack([{ key: 'teach-back', type: 'textarea', value: 'rascunho antigo' }]);
+  harness.handlers.advanceStage();
+  const textarea = fixture.querySelector('textarea[name="teach-back"]');
+  assertEqual(textarea?.value, 'rascunho antigo', 'paused teach-back draft missing before editing');
+  textarea.value = 'explicação final nova';
+  textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  fixture.querySelector('button[name="save-teach-back"]')?.click();
+  assertEqual(harness.getState().stage, 'report', 'teach-back did not reach report');
+
+  fixture.querySelector('button[name="go-back-stage"]')?.click();
+  assertEqual(harness.getState().stage, 'teach-back', 'report back control did not return to teach-back');
+  assertEqual(fixture.querySelector('textarea[name="teach-back"]')?.value, 'explicação final nova', 'older teach-back draft replaced the delivered reflection');
+  harness.cleanup();
+});
+
+test('reviewing a completed checkpoint does not overwrite its final valid answer', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  assert(fixture.querySelector('button[name="continue-mission"]'), 'completed cota mission missing continue control');
+
+  fixture.querySelector('[data-choice-id="100"]')?.click();
+  assert(fixture.querySelector('.feedback.error'), 'review error feedback missing');
+  assertEqual(harness.getState().finalAnswers['cota.division-total']?.choiceId, '1000', 'invalid review overwrote final valid answer');
+  assert(fixture.querySelector('button[name="continue-mission"]'), 'invalid review removed mission continuation');
+  harness.cleanup();
+});
+
 test('cota mission validates allocation and advances after feedback', async () => {
   const harness = await createMissionHarness('mission-cota');
   const { fixture } = harness;
@@ -276,7 +668,18 @@ test('cota mission validates allocation and advances after feedback', async () =
   harness.cleanup();
 });
 
-test('cota mission shows textual feedback for wrong allocation', async () => {
+test('cota mission shows floating points after a correct answer', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  const points = fixture.querySelector('.point-float');
+  assert(points, 'missing floating points');
+  assert(points.textContent.includes('+50'), 'floating points did not show +50');
+  harness.cleanup();
+});
+
+test('cota mission shows visual guidance for wrong allocation', async () => {
   const harness = await createMissionHarness('mission-cota');
   const { fixture } = harness;
   fixture.querySelector('[data-choice-id="1000"]')?.click();
@@ -285,7 +688,144 @@ test('cota mission shows textual feedback for wrong allocation', async () => {
   setInput(fixture, 'carlos', 300);
   setInput(fixture, 'available', 500);
   fixture.querySelector('button[name="submit-quotas"]')?.click();
-  assert(fixture.querySelector('.feedback.error')?.textContent.length > 0, 'missing textual error feedback');
+  const feedback = fixture.querySelector('.feedback.error');
+  assert(feedback?.textContent.length > 0, 'missing textual error feedback');
+  assert(feedback.querySelector('.feedback-icon'), 'missing visual error icon');
+  assert(feedback.textContent.includes('cota') || feedback.textContent.includes('divida'), 'missing corrective guidance');
+  const allocationCard = fixture.querySelectorAll('.task-card')[1];
+  assert(allocationCard.compareDocumentPosition(feedback) & Node.DOCUMENT_POSITION_FOLLOWING, 'allocation feedback is not positioned after the allocation task');
+  harness.cleanup();
+});
+
+test('completed mission shows a learning recap', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  const recap = fixture.querySelector('.mission-recap');
+  assert(recap, 'missing mission recap');
+  assert(recap.textContent.includes('Você aprendeu:'), 'mission recap missing learning label');
+  assert(recap.querySelector('.celebration-burst'), 'missing mission completion celebration');
+  assert(recap.querySelectorAll('.celebration-burst i').length >= 5, 'missing celebration particles');
+  harness.cleanup();
+});
+
+test('reduced-motion styles cover floating feedback animation', async () => {
+  const css = await (await fetch('/styles.css')).text();
+  assert(css.includes('@media (prefers-reduced-motion: reduce)'), 'missing reduced-motion media query');
+  assert(css.includes('.point-float'), 'missing floating point animation styles');
+});
+
+test('Lina celebrates correct mission feedback and warns on errors', async () => {
+  const correctHarness = await createMissionHarness('mission-cota');
+  correctHarness.fixture.querySelector('[data-choice-id="1000"]')?.click();
+  assert(correctHarness.fixture.querySelector('img.lina')?.src.includes('lina-comemorando.png'), 'Lina did not celebrate correct answer');
+  correctHarness.cleanup();
+
+  const errorHarness = await createMissionHarness('mission-cota');
+  errorHarness.fixture.querySelector('[data-choice-id="100"]')?.click();
+  assert(errorHarness.fixture.querySelector('img.lina')?.src.includes('lina-alerta.png'), 'Lina did not warn on incorrect answer');
+  errorHarness.cleanup();
+});
+
+test('Lina keeps error pose when a completed mission receives a new wrong answer', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+  assert(fixture.querySelector('img.lina')?.src.includes('lina-comemorando.png'), 'Lina did not celebrate mission completion');
+
+  fixture.querySelector('[data-choice-id="100"]')?.click();
+  assert(fixture.querySelector('img.lina')?.src.includes('lina-alerta.png'), 'Lina did not return to alert pose after a new error');
+  harness.cleanup();
+});
+
+test('mission screens show operation progress with active completed stages', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  assert(fixture.querySelector('.operation-strip'), 'missing operation strip');
+
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+
+  const active = fixture.querySelector('.operation-step.active');
+  assert(active, 'missing active operation step');
+  assert(active.textContent.includes('Cotas'), 'quota operation step did not activate');
+  harness.cleanup();
+});
+
+test('cota mission reveals proportional visual segments only after allocation', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  const initialVisual = fixture.querySelector('.quota-visual');
+  assert(initialVisual, 'missing quota visual');
+  assertEqual(initialVisual.querySelectorAll('.quota-unit').length, 10, 'initial quota unit count');
+  assert(!initialVisual.textContent.includes('Ana:'), 'quota visual revealed Ana answer before allocation');
+
+  fixture.querySelector('[data-choice-id="1000"]')?.click();
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  setInput(fixture, 'available', 400);
+  fixture.querySelector('button[name="submit-quotas"]')?.click();
+
+  const visual = fixture.querySelector('.quota-visual');
+  assertEqual(visual.querySelectorAll('.quota-segment').length, 4, 'quota segment count');
+  for (const label of ['Ana', 'Bruno', 'Carlos', 'Disponível']) {
+    assert(visual.textContent.includes(label), `missing quota segment ${label}`);
+  }
+  harness.cleanup();
+});
+
+test('tokenizacao mission activates cotas-to-tokens transformation scene', async () => {
+  const harness = await createMissionHarness('mission-tokenizacao');
+  harness.fixture.querySelector('button[name="start-tokenization"]')?.click();
+  const scene = harness.fixture.querySelector('.token-transform.active');
+  assert(scene, 'missing active token transformation scene');
+  assert(scene.querySelectorAll('.token-dot').length >= 5, 'missing animated token dots');
+  harness.cleanup();
+});
+
+test('carteira mission shows tokens entering investor wallets', async () => {
+  const harness = await createMissionHarness('mission-carteira');
+  const { fixture } = harness;
+  assert(fixture.querySelector('.wallet-scene'), 'missing wallet scene');
+  setInput(fixture, 'ana', 100);
+  setInput(fixture, 'bruno', 200);
+  setInput(fixture, 'carlos', 300);
+  fixture.querySelector('button[name="submit-wallets"]')?.click();
+  assert(fixture.querySelectorAll('.wallet-token.active').length >= 3, 'wallet tokens did not activate');
+  harness.cleanup();
+});
+
+test('registro mission highlights the negative fifty ledger movement', async () => {
+  const harness = await createMissionHarness('mission-registro');
+  harness.fixture.querySelector('button[name="inspect-ledger"]')?.click();
+  const highlight = harness.fixture.querySelector('.ledger-highlight');
+  assert(highlight, 'missing highlighted ledger row');
+  assert(highlight.textContent.includes('−50'), 'highlighted row does not show -50');
+  harness.cleanup();
+});
+
+test('risco mission presents events as incident alerts', async () => {
+  const harness = await createMissionHarness('mission-risco');
+  const badge = harness.fixture.querySelector('.risk-event .incident-badge');
+  assert(badge, 'missing incident badge');
+  assert(badge.textContent.toLowerCase().includes('incidente') || badge.textContent.toLowerCase().includes('alerta'), 'incident badge missing alert label');
   harness.cleanup();
 });
 
@@ -403,6 +943,19 @@ test('final report displays score diagnostics concepts export controls and resta
   assert(fixture.querySelector('button[name="restart"]')?.textContent.includes('Jogar novamente'), 'missing restart button');
   assert(fixture.querySelector('button[name="copy-result"]'), 'missing copy control');
   assert(fixture.querySelector('button[name="download-result"]'), 'missing download control');
+  harness.cleanup();
+});
+
+test('final report renders certificate panel and achievement badges', async () => {
+  const harness = await createMissionHarness('report');
+  const { fixture } = harness;
+
+  assert(fixture.querySelector('.certificate-panel'), 'missing certificate panel');
+  assert(fixture.querySelector('.achievement-grid'), 'missing achievement grid');
+  assertEqual(fixture.querySelectorAll('.achievement-badge').length, 5, 'achievement badge count');
+  assert(fixture.querySelector('button[name="copy-result"]'), 'missing copy control');
+  assert(fixture.querySelector('button[name="download-result"]'), 'missing download control');
+  assert(fixture.querySelector('button[name="restart"]'), 'missing restart control');
   harness.cleanup();
 });
 

@@ -21,25 +21,61 @@ function isComplete(state, missionId, checkpointId) {
 function feedbackFor(state, missionId = null) {
   const feedback = state.ui?.feedback;
   if (!feedback || (missionId && feedback.missionId !== missionId)) return '';
-  const icon = feedback.type === 'success' ? '✓' : '!';
-  return `<div class="feedback ${escapeHtml(feedback.type)}" aria-live="polite"><strong>${icon}</strong> ${escapeHtml(feedback.message)}</div>`;
+  const success = feedback.type === 'success';
+  const icon = success ? '✓' : '!';
+  const points = feedback.pointsAwarded > 0
+    ? `<span class="point-float" aria-label="${feedback.pointsAwarded} pontos">+${feedback.pointsAwarded}</span>`
+    : '';
+  return `<div class="feedback ${escapeHtml(feedback.type)}" aria-live="polite"><span class="feedback-icon" aria-hidden="true">${icon}</span><span class="feedback-text">${escapeHtml(feedback.message)}</span>${points}</div>`;
+}
+
+function missionRecap(mission, state, ready = false) {
+  const complete = ready || state.missionProgress.completedMissions.includes(mission.id);
+  if (!complete) return '';
+  const particles = Array.from({ length: 6 }, (_, index) => `<i style="--i:${index}"></i>`).join('');
+  return `<section class="mission-recap celebration-pop" aria-live="polite"><span class="celebration-burst" aria-hidden="true">${particles}</span><strong>Você aprendeu:</strong> ${escapeHtml(mission.learning)}</section>`;
 }
 
 function linaImage(pose, alt) {
   return `<img class="lina" src="/assets/lina/${pose}" alt="${escapeHtml(alt)}">`;
 }
 
+function resolveLinaPose(mission, state) {
+  const feedback = state.ui?.feedback?.missionId === mission.id ? state.ui.feedback : null;
+  if (feedback?.type === 'error') {
+    return { pose: 'lina-alerta.png', alt: `Lina alertando sobre a missão ${mission.title}` };
+  }
+  if (feedback?.type === 'success' || state.missionProgress.completedMissions.includes(mission.id)) {
+    return { pose: 'lina-comemorando.png', alt: `Lina comemorando a missão ${mission.title}` };
+  }
+  return { pose: mission.linaPose, alt: `Lina orientando a missão ${mission.title}` };
+}
+
+function operationStrip(state) {
+  const walletsDistributed = ['wallet-ana', 'wallet-bruno', 'wallet-carlos', 'wallet-total']
+    .every(checkpointId => isComplete(state, 'carteira', checkpointId));
+  const steps = [
+    { label: 'Cotas criadas', active: isComplete(state, 'cota', 'quota-allocation') },
+    { label: 'Tokens emitidos', active: isComplete(state, 'tokenizacao', 'start-tokenization') },
+    { label: 'Carteiras distribuídas', active: walletsDistributed },
+    { label: 'Operação monitorada', active: isComplete(state, 'registro', 'ledger-transfer') || isComplete(state, 'risco', 'risk-security') }
+  ];
+  return `<div class="operation-strip" aria-label="Progresso visual da operação">${steps.map(step => `<span class="operation-step ${step.active ? 'active' : ''}"><span class="operation-step-icon" aria-hidden="true">${step.active ? '✓' : '○'}</span><span class="operation-step-status visually-hidden">${step.active ? 'concluída' : 'pendente'}</span> ${escapeHtml(step.label)}</span>`).join('')}</div>`;
+}
+
 function missionShell(mission, state, body) {
+  const lina = resolveLinaPose(mission, state);
   return `
     <section class="game-shell mission-shell">
       <div class="hero-panel">
-        ${linaImage(mission.linaPose, `Lina orientando a missão ${mission.title}`)}
+        ${linaImage(lina.pose, lina.alt)}
       </div>
       <div class="content-panel">
         <div class="mission-topline">
           <span>Missão: ${escapeHtml(mission.concept)}</span>
           <span>${getTotalScore(state.scorecard)} pontos</span>
         </div>
+        ${operationStrip(state)}
         <p class="eyebrow">${escapeHtml(mission.character)} apresenta</p>
         <h1>${escapeHtml(mission.title)}</h1>
         <p class="lead">${escapeHtml(mission.briefing)}</p>
@@ -72,6 +108,57 @@ function formatLedgerQuantity(quantity, index) {
   return quantity >= 0 ? `+${formatted}` : `−${formatted}`;
 }
 
+function quotaVisual(revealAllocation) {
+  if (!revealAllocation) {
+    const units = Array.from({ length: 10 }, (_, index) => `<span class="quota-unit" style="--i:${index}"></span>`).join('');
+    return `
+      <section class="quota-visual" aria-label="Bloco visual de R$ 1 milhão dividido em cotas">
+        <div class="quota-visual-header"><strong>R$ 1.000.000 fictícios</strong><span>1.000 cotas</span></div>
+        <div class="quota-bar quota-units" aria-hidden="true">${units}<span class="quota-shine"></span></div>
+        <div class="quota-visual-legend"><span>Cada grupo visual representa 100 cotas. Calcule como distribuí-las na simulação.</span></div>
+      </section>
+    `;
+  }
+
+  const segments = [
+    { label: 'Ana', quotas: 100, percent: 10 },
+    { label: 'Bruno', quotas: 200, percent: 20 },
+    { label: 'Carlos', quotas: 300, percent: 30 },
+    { label: 'Disponível', quotas: 400, percent: 40 }
+  ];
+  return `
+    <section class="quota-visual" aria-label="Bloco visual de R$ 1 milhão dividido em cotas">
+      <div class="quota-visual-header"><strong>R$ 1.000.000 fictícios</strong><span>1.000 cotas</span></div>
+      <div class="quota-bar" aria-hidden="true">
+        <span class="quota-shine"></span>${segments.map((segment, index) => `<span class="quota-segment segment-${index}" style="width:${segment.percent}%"><strong>${escapeHtml(segment.label)}</strong><small>${segment.quotas} cotas</small></span>`).join('')}
+      </div>
+      <div class="quota-visual-legend">${segments.map(segment => `<span>${escapeHtml(segment.label)}: ${segment.quotas} cotas</span>`).join('')}</div>
+    </section>
+  `;
+}
+
+function tokenTransformScene(started) {
+  const dots = Array.from({ length: 8 }, (_, index) => `<span class="token-dot" style="--i:${index}"></span>`).join('');
+  return `
+    <div class="token-transform ${started ? 'active' : ''}" aria-hidden="true">
+      <span class="transform-endpoint transform-cotas">cotas</span>
+      <span class="transform-track"><span class="token-beam"></span>${dots}</span>
+      <span class="transform-endpoint transform-tokens">tokens</span>
+    </div>
+  `;
+}
+
+function walletScene(mission, active) {
+  const cards = Object.entries(mission.walletTargets).map(([key, target], index) => `
+    <div class="wallet-card">
+      <strong>${escapeHtml(target.label)}</strong>
+      <span>${target.tokens} tokens</span>
+      <span class="wallet-token ${active ? 'active' : ''}" style="--i:${index}" aria-hidden="true"></span>
+    </div>
+  `).join('');
+  return `<div class="wallet-scene ${active ? 'active' : ''}" aria-hidden="true">${cards}</div>`;
+}
+
 function renderCota(state, container, handlers, mission) {
   const divisionComplete = isComplete(state, 'cota', 'division-total');
   const allocationComplete = isComplete(state, 'cota', 'quota-allocation');
@@ -91,20 +178,26 @@ function renderCota(state, container, handlers, mission) {
     </label>
   `).join('');
 
+  const cotaFeedback = feedbackFor(state, 'cota');
+  const allocationFeedback = state.ui?.feedback?.checkpointId === 'quota-allocation';
+
   container.innerHTML = missionShell(mission, state, `
+    ${quotaVisual(allocationComplete)}
     <div class="quota-grid">${structures}</div>
     <section class="task-card">
       <h2>1. Confirme o valor da cota</h2>
       <p>${escapeHtml(mission.divisionQuestion.prompt)}</p>
       <div class="options">${choiceButtons(mission.divisionQuestion.options)}</div>
     </section>
-    ${feedbackFor(state, 'cota')}
+    ${allocationFeedback ? '' : cotaFeedback}
     <section class="task-card">
       <h2>2. Distribua as 1.000 cotas</h2>
       <p id="quota-help">Use o cálculo: valor investido ÷ R$ 1.000 por cota.</p>
       <div class="number-grid">${allocationInputs}</div>
       <button class="primary" type="button" name="submit-quotas" ${divisionComplete ? '' : 'disabled'}>Validar distribuição</button>
     </section>
+    ${allocationFeedback ? cotaFeedback : ''}
+    ${missionRecap(mission, state)}
     ${allocationComplete ? continueButton() : ''}
   `);
 
@@ -128,6 +221,7 @@ function renderTokenizacao(state, container, handlers, mission) {
       <span class="token-arrow" aria-hidden="true">→</span>
       <span>1.000 tokens</span>
     </div>
+    ${tokenTransformScene(started)}
     <div class="token-animation ${started ? 'active' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     ${started ? '' : '<button class="primary" type="button" name="start-tokenization">Tokenizar as cotas</button>'}
     ${feedbackFor(state, 'tokenizacao')}
@@ -138,6 +232,7 @@ function renderTokenizacao(state, container, handlers, mission) {
         <div class="options">${choiceButtons(mission.tokenQuestion.options)}</div>
       </section>
     ` : ''}
+    ${missionRecap(mission, state)}
     ${answered ? continueButton() : ''}
   `);
 
@@ -159,6 +254,7 @@ function renderCarteira(state, container, handlers, mission) {
   `).join('');
 
   container.innerHTML = missionShell(mission, state, `
+    ${walletScene(mission, complete)}
     <section class="task-card">
       <h2>Distribua os tokens</h2>
       <p>Saldo total da simulação: <strong>1.000 tokens</strong>. Restantes para outros investidores: <strong id="wallet-remaining">1.000</strong>.</p>
@@ -166,6 +262,7 @@ function renderCarteira(state, container, handlers, mission) {
       <button class="primary" type="button" name="submit-wallets">Distribuir tokens</button>
     </section>
     ${feedbackFor(state, 'carteira')}
+    ${missionRecap(mission, state)}
     ${complete ? continueButton() : ''}
   `);
 
@@ -188,7 +285,7 @@ function renderRegistro(state, container, handlers, mission) {
   const inspected = isComplete(state, 'registro', 'inspect-ledger');
   const answered = isComplete(state, 'registro', 'ledger-transfer');
   const rows = mission.ledger.map((entry, index) => `
-    <tr><td>${escapeHtml(entry.event)}</td><td>${formatLedgerQuantity(entry.quantity, index)}</td></tr>
+    <tr class="${entry.quantity === -50 ? 'ledger-highlight ledger-scan' : ''}"><td>${escapeHtml(entry.event)}</td><td>${formatLedgerQuantity(entry.quantity, index)}</td></tr>
   `).join('');
 
   container.innerHTML = missionShell(mission, state, `
@@ -207,6 +304,7 @@ function renderRegistro(state, container, handlers, mission) {
         <div class="options">${choiceButtons(mission.ledgerQuestion.options)}</div>
       </section>
     ` : ''}
+    ${missionRecap(mission, state)}
     ${answered ? continueButton() : ''}
   `);
 
@@ -222,6 +320,7 @@ function renderRisco(state, container, handlers, mission) {
   const allEventsComplete = !currentEvent;
   const body = currentEvent ? `
     <section class="risk-event task-card">
+      <div class="incident-badge"><span aria-hidden="true">!</span> Incidente da operação</div>
       <p class="eyebrow">Evento ${mission.events.indexOf(currentEvent) + 1} de ${mission.events.length}</p>
       <h2>${escapeHtml(currentEvent.title)}</h2>
       <p>${escapeHtml(currentEvent.description)}</p>
@@ -232,6 +331,7 @@ function renderRisco(state, container, handlers, mission) {
       <h2>Eventos analisados</h2>
       <p>Você respondeu aos três eventos da operação. Agora o diagnóstico final ajudará a verificar o que ficou mais claro.</p>
     </section>
+    ${missionRecap(mission, state, true)}
     ${continueButton()}
   `;
 

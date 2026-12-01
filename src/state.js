@@ -96,7 +96,10 @@ export function completeCheckpoint(state, missionId, checkpointId, outcome, answ
   if (!(key in next.firstAnswers)) {
     next.firstAnswers[key] = answerSnapshot;
   }
-  next.finalAnswers[key] = answerSnapshot;
+  const alreadyCompleted = next.missionProgress.completedCheckpoints.includes(key);
+  if (!alreadyCompleted) {
+    next.finalAnswers[key] = answerSnapshot;
+  }
   next.attempts[key] = (next.attempts[key] || 0) + 1;
   next.scorecard = awardCheckpoint(next.scorecard, missionId, checkpointId, outcome);
 
