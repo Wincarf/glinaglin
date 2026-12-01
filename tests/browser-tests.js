@@ -367,6 +367,15 @@ test('question alternatives include visual emoji cards', async () => {
   mission.cleanup();
 });
 
+test('token option icon looks like a labeled gold coin', async () => {
+  const harness = await createMissionHarness('mission-tokenizacao');
+  harness.fixture.querySelector('button[name="start-tokenization"]')?.click();
+  const icon = harness.fixture.querySelector('[data-choice-id="represent-rights"] .option-emoji svg');
+  assert(icon?.textContent.includes('TOKEN'), 'token coin label missing');
+  assert(icon?.innerHTML.includes('#f5c54c'), 'token gold coin color missing');
+  harness.cleanup();
+});
+
 test('tokenization uses an emission conveyor visual', async () => {
   const harness = await createMissionHarness('mission-tokenizacao');
   harness.fixture.querySelector('button[name="start-tokenization"]')?.click();

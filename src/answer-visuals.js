@@ -1,7 +1,7 @@
 const ICONS = {
   fraction: ['fraction', '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>'],
   document: ['document', '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5"/>'],
-  token: ['token', '<path d="M12 3l7 4.5v9L12 21l-7-4.5v-9z"/><circle cx="12" cy="12" r="3"/>'],
+  token: ['token', '<circle cx="12" cy="12" r="9" fill="#f5c54c" stroke="#a85f13" stroke-width="1.6"/><circle cx="12" cy="12" r="6.7" fill="#ffd978" stroke="#d89124" stroke-width="1.2"/><path d="M5.8 8.3l1.3 1.1M18.2 8.3l-1.3 1.1M5.8 15.7l1.3-1.1M18.2 15.7l-1.3-1.1" stroke="#c57a1f" stroke-width="0.9"/><text x="12" y="13.7" text-anchor="middle" font-size="4.2" font-weight="800" fill="#a85f13" stroke="none">TOKEN</text>'],
   chart: ['chart', '<path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/>'],
   wallet: ['wallet', '<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M15 12h6v5h-6a2.5 2.5 0 0 1 0-5z"/>'],
   security: ['security', '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-5"/>'],
