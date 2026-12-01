@@ -356,6 +356,16 @@ test('operation strip exposes completed and pending states to assistive technolo
   harness.cleanup();
 });
 
+test('lina pose changes crossfade instead of cutting abruptly', async () => {
+  const harness = await createMissionHarness('mission-cota');
+  const { fixture } = harness;
+  fixture.querySelector('[data-choice-id="100"]')?.click();
+  assert(fixture.querySelector('.lina-previous'), 'previous Lina pose missing during transition');
+  assert(fixture.querySelector('.lina-current'), 'current Lina pose missing during transition');
+  assert(fixture.querySelector('.lina-current')?.src.includes('lina-alerta.png'), 'current Lina pose is not alert pose');
+  harness.cleanup();
+});
+
 test('mission completion plays the distinct completion sound', async () => {
   const audio = await import('/src/audio.js');
   const originalContext = window.AudioContext;

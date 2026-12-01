@@ -9,6 +9,7 @@ import { buildExportPayload } from './results.js';
 import { renderMission, renderTeachBack } from './ui-missions.js';
 import { renderReport } from './ui-report.js';
 import { isSoundEnabled, playSound, toggleSound as toggleSoundPreference } from './audio.js';
+import { linaImage } from './lina.js';
 import {
   advanceStage as advanceStateStage,
   answerAssessment as answerAssessmentState,
@@ -28,10 +29,6 @@ function escapeHtml(value) {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#039;');
-}
-
-function linaImage(pose, alt) {
-  return `<img class="lina" src="/assets/lina/${pose}" alt="${escapeHtml(alt)}">`;
 }
 
 function shell(content, pose = 'lina-explicando.png', alt = 'Lina orientando a pessoa jogadora') {
